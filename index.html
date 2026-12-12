@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulación 3D de la pluma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1f1c18;--pan:#1b1d1f;--pan2:#232629;--ink:#dcdfdc;--mut:#8b9294;--line:#33383b;--acc:#e0a526;--lcd:#0e1410;--lcdt:#9be38f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#pan{position:fixed;left:0;top:0;bottom:0;width:320px;background:var(--pan);border-right:1px solid #000;padding:14px 14px 18px;overflow:auto;scrollbar-width:thin;scrollbar-color:#3a3f42 transparent}
+h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.01em}
+.sub{color:var(--mut);font-size:12.5px;margin:2px 0 12px}
+.mono,.v,.est,h2{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.est{background:var(--lcd);border:1px solid #000;box-shadow:inset 0 0 0 1px #26302a,inset 0 2px 8px #0009;border-radius:3px;padding:8px 10px 9px;margin-bottom:12px;color:var(--lcdt)}
+.est b{display:block;font-size:20px;font-weight:600;line-height:1.2;text-shadow:0 0 6px #9be38f55}
+.est span{display:block;font-size:11.5px;color:#6fa866;margin-top:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+button{font:500 13px/1 "IBM Plex Sans",system-ui,sans-serif;min-height:32px;padding:0 11px;border-radius:3px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:#4a5053;background:#2a2e31}
+button:active:not(:disabled){transform:translateY(1px)}
+button.pri{border-color:#6b5317;background:#2e2714;color:#f2c75c}
+button.pri:hover:not(:disabled){background:#3a3118;border-color:#8a6b1d}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.ctl{display:grid;grid-template-columns:64px 1fr 52px;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:4px 0}
+.ctl .v{text-align:right;color:var(--ink);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--acc);height:16px}
+.chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);margin:6px 0 2px}
+.chk input{accent-color:var(--acc);margin:0}
+.dip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.dipsw{display:inline-flex;gap:3px;background:#b3261e;padding:4px 5px 3px;border-radius:2px;box-shadow:inset 0 -2px 0 #0003}
+.dipsw label{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font:600 9px/1 "IBM Plex Mono",monospace;color:#fde}
+.dipsw input{position:absolute;opacity:0;pointer-events:none}
+.dipsw i{display:block;width:11px;height:18px;background:#1b1b1b;border-radius:1px;position:relative}
+.dipsw i::after{content:"";position:absolute;left:1.5px;right:1.5px;height:7px;bottom:2px;background:#f1f1f1;border-radius:1px;transition:bottom .12s}
+.dipsw input:checked+i::after{bottom:9px}
+.dipsw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:1px}
+h2{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px;display:flex;align-items:center;gap:8px}
+h2::after{content:"";flex:1;border-top:1px solid var(--line)}
+#vistas{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin:0}
+#vistas button{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;min-height:28px;font-size:12.5px;background:transparent}
+#vistas button:nth-child(3n){border-right:0}
+#vistas button:nth-last-child(-n+3){border-bottom:0}
+#vistas button.on{background:#2e2714;color:#f2c75c}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;font-size:12px}
+.sig div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px dotted var(--line);padding:3px 0}
+.sig div span:first-child{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v{font-variant-numeric:tabular-nums;font-weight:600;font-size:12px}
+.v0{color:#6d7375}
+.v1{color:#f2c75c}
+.v0::before,.v1::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#3a3f42}
+.v1::before{background:#ffb52e;box-shadow:0 0 5px #ffb52e}
+#log{font:12px/1.5 "IBM Plex Mono",monospace;margin:0;padding:6px 8px 6px 28px;max-height:120px;overflow:auto;background:#151719;border:1px solid var(--line);border-radius:3px;color:#b9bfbf}
+#log li::marker{color:#596063}
+#info{font-size:12.5px;background:#151719;border:1px solid var(--line);border-radius:3px;padding:7px 9px;min-height:34px;color:#c7cccc}
+.leg{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:11.5px;color:var(--mut)}
+.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+details.nota{font-size:12px;color:var(--mut);margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+details.nota summary{cursor:pointer;color:var(--ink);font-size:12.5px}
+details.nota p{margin:6px 0}
+#carga{position:fixed;inset:0;display:grid;place-items:center;color:#cfc8bb;font:13px "IBM Plex Mono",monospace;pointer-events:none}
+#tog{display:none}
+@media(max-width:700px){
+ #pan{left:0;right:0;top:auto;bottom:0;width:auto;height:46%;border-right:0;border-top:1px solid #000}
+ #pan.min{height:50px;overflow:hidden}
+ #tog{display:inline-flex;align-items:center;position:absolute;right:10px;top:9px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="carga">Cargando la escena 3D…</div>
+<aside id="pan">
+ <button id="tog" aria-label="Mostrar u ocultar panel">Panel</button>
+ <h1>Pluma de estacionamiento</h1>
+ <p class="sub">Fuente T1 en PCB, cinco protoboards (P1–P5), puente H L298N y maqueta. Arrastra para girar, rueda para acercar, toca una pieza para ver qué es.</p>
+ <div class="est"><b id="eN">—</b><span id="eD">—</span></div>
+ <div class="row">
+  <button class="pri" id="bEnt">Entra un carro</button>
+  <button class="pri" id="bSal">Sale un carro</button>
+  <button id="bCan" disabled>Retirar</button>
+ </div>
+ <div class="row" style="align-items:center;justify-content:space-between">
+  <button id="bRst">Reset</button>
+  <div class="dip" title="Lugares libres al dar reset (DIP de P4)">lugares
+   <span class="dipsw"><label><input type="checkbox" id="d1" checked><i></i>1</label><label><input type="checkbox" id="d2"><i></i>2</label><label><input type="checkbox" id="d4" checked><i></i>4</label><label><input type="checkbox" id="d8"><i></i>8</label></span>
+  </div>
+  <button id="bFlip">Ver cobre</button>
+ </div>
+ <h2>Ajustes</h2>
+ <div class="ctl">Reloj <input type="range" id="fq" min="2" max="100" value="20"><span id="fqv" class="v">20 Hz</span></div>
+ <div class="ctl">Maqueta <input type="range" id="sp" min="25" max="300" value="100"><span id="spv" class="v">1.0×</span></div>
+ <label class="chk"><input type="checkbox" id="flu" checked> Flujo de corriente en los cables</label>
+ <h2>Cámara</h2>
+ <div id="vistas"></div>
+ <h2>Señales</h2>
+ <div class="sig" id="sig"></div>
+ <h2>Registro</h2>
+ <ol id="log"></ol>
+ <h2>Pieza</h2>
+ <div id="info">Toca un chip, un cable o un LED.</div>
+ <h2>Colores del flujo</h2>
+ <div class="leg"><span><i style="background:#ff4a3d"></i>+5 V</span><span><i style="background:#ff9c2a"></i>ALTO</span><span><i style="background:#ffe14a"></i>señal en 1</span><span><i style="background:#4aa8ff"></i>regreso a GND</span><span><i style="background:#c77dff"></i>12 VCA</span><span><i style="background:#3ddc84"></i>IN1/IN2 · contacto</span></div>
+ <details class="nota"><summary>Notas</summary>
+  <p>El reloj real va a unos 100 Hz; bájalo para ver cada paso. El display cuenta lugares libres.</p>
+  <p>Las protoboards y sus cables salen de la guía de armado (plan C). La T1 sale de su archivo de KiCad. Los LEDs infrarrojos y los fototransistores de P5 van cableados a las barreras de la maqueta. El mecanismo: motorreductor TT, piñón de 18, engrane de 72 y cuatro barras; la posición de los microswitches es aproximada.</p>
+  <p>No hay voltajes analógicos: el brillo y los puntos dicen por dónde pasa corriente, no cuánta. Cobre que brilla = pista con corriente.</p>
+ </details>
+</aside>
+<script type="application/json" id="datos">{"boards":{"L1":{"name":"P1 · MB-104 izquierda · reloj y estado","short":"P1","ncol":63,"rails":{"TO":"ALTO","TI":"GND","BI":"+5V","BO":"GND"},"parts":[{"ref":"U1","kind":"ic","value":"NE555","legs":{"4":["T",4,3],"8":["B",0,6],"3":["T",4,4],"5":["B",0,3],"7":["B",0,5],"1":["T",4,6],"2":["T",4,5],"6":["B",0,4]},"nets":{"4":"+5V","8":"+5V","3":"CLK","5":"CV555","7":"DIS555","1":"GND","2":"TH555","6":"TH555"}},{"ref":"SW1","kind":"button","value":"Botón táctil","legs":{"2":["B",0,12],"1":["T",4,14]},"nets":{"2":"GND","1":"RST_BTN"}},{"ref":"U2","kind":"ic","value":"74LS74","legs":{"14":["B",0,28],"4":["T",4,25],"10":["B",0,24],"3":["T",4,26],"11":["B",0,25],"2":["T",4,27],"12":["B",0,26],"7":["T",4,22],"5":["T",4,24],"9":["B",0,23],"8":["B",0,22],"1":["T",4,28],"13":["B",0,27],"6":["T",4,23]},"nets":{"14":"+5V","4":"ALTO","10":"ALTO","3":"CLK","11":"CLK","2":"D0","12":"D1","7":"GND","5":"Q0","9":"Q1","8":"nQ1","1":"nRST","13":"nRST","6":"NC_U2_6"}},{"ref":"U3","kind":"ic","value":"74LS74","legs":{"14":["B",0,46],"1":["T",4,46],"10":["B",0,42],"13":["B",0,45],"3":["T",4,44],"11":["B",0,43],"2":["T",4,45],"12":["B",0,44],"9":["B",0,41],"7":["T",4,40],"5":["T",4,42],"8":["B",0,40],"4":["T",4,43],"6":["T",4,41]},"nets":{"14":"+5V","1":"ALTO","10":"ALTO","13":"ALTO","3":"CLK","11":"CLK","2":"D2","12":"DDIR","9":"DIR","7":"GND","5":"Q2","8":"nDIR","4":"nRST","6":"NC_U3_6"}},{"ref":"R3","kind":"res","value":"1 kΩ","legs":{"1":["R","BI",60],"2":["B",4,60]},"nets":{"1":"+5V","2":"ALTO"}},{"ref":"C16","kind":"ecap","value":"100 µF, 16 V","legs":{"+":["R","BI",61],"-":["R","BO",61]},"nets":{"+":"+5V","-":"GND"}},{"ref":"R1","kind":"res","value":"1 kΩ","legs":{"1":["R","BI",5],"2":["B",4,5]},"nets":{"1":"+5V","2":"DIS555"}},{"ref":"R2","kind":"res","value":"6.8 kΩ","legs":{"1":["B",3,5],"2":["B",3,9]},"nets":{"1":"DIS555","2":"TH555"}},{"ref":"C1","kind":"ecap","value":"1 µF, 50 V","legs":{"-":["R","TI",5],"+":["T",0,5]},"nets":{"-":"GND","+":"TH555"}},{"ref":"C2","kind":"ccap","value":"10 nF","legs":{"2":["R","BO",3],"1":["B",4,3]},"nets":{"1":"CV555","2":"GND"}},{"ref":"C4","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",4],"2":["R","BO",4]},"nets":{"1":"+5V","2":"GND"}},{"ref":"R4","kind":"res","value":"4.7 kΩ","legs":{"1":["R","BI",27],"2":["B",4,27]},"nets":{"1":"+5V","2":"nRST"}},{"ref":"R5","kind":"res","value":"100 Ω","legs":{"1":["T",1,28],"2":["T",1,32]},"nets":{"2":"RST_BTN","1":"nRST"}},{"ref":"C3","kind":"ecap","value":"100 µF, 16 V","legs":{"-":["R","TI",28],"+":["T",0,28]},"nets":{"-":"GND","+":"nRST"}},{"ref":"C5","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",22],"2":["R","BO",22]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C6","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",40],"2":["R","BO",40]},"nets":{"1":"+5V","2":"GND"}},{"ref":"D2","kind":"led","value":"LED verde 5 mm","legs":{"K":["B",3,22],"A":["B",3,21]},"nets":{"A":"LED_VE","K":"nQ1"}},{"ref":"D3","kind":"led","value":"LED rojo 5 mm","legs":{"A":["T",1,20],"K":["T",1,21]},"nets":{"A":"LED_RO","K":"Q1"}},{"ref":"R13","kind":"res","value":"470 Ω","legs":{"1":["R","BI",21],"2":["B",4,21]},"nets":{"1":"+5V","2":"LED_VE"}},{"ref":"R14","kind":"res","value":"470 Ω","legs":{"1":["R","BI",19],"2":["B",4,20]},"nets":{"1":"+5V","2":"LED_RO"}}],"cables":[{"net":"+5V","a":["T",3,3],"b":["R","BI",3]},{"net":"+5V","a":["B",4,6],"b":["R","BI",7]},{"net":"+5V","a":["B",4,28],"b":["R","BI",28]},{"net":"+5V","a":["B",4,46],"b":["R","BI",46]},{"net":"ALTO","a":["B",1,24],"b":["R","TO",24]},{"net":"ALTO","a":["T",0,25],"b":["R","TO",25]},{"net":"ALTO","a":["B",1,42],"b":["R","TO",42]},{"net":"ALTO","a":["B",1,45],"b":["R","TO",45]},{"net":"ALTO","a":["T",0,46],"b":["R","TO",46]},{"net":"ALTO","a":["B",0,60],"b":["R","TO",60]},{"net":"CLK","a":["T",3,4],"b":["T",3,26]},{"net":"CLK","a":["T",2,26],"b":["B",1,25]},{"net":"CLK","a":["B",2,25],"b":["B",1,43]},{"net":"CLK","a":["B",2,43],"b":["T",3,44]},{"net":"GND","a":["T",0,6],"b":["R","TI",6]},{"net":"GND","a":["B",4,12],"b":["R","BO",12]},{"net":"GND","a":["T",0,22],"b":["R","TI",22]},{"net":"GND","a":["T",0,40],"b":["R","TI",40]},{"net":"LED_RO","a":["T",3,20],"b":["B",1,20]},{"net":"Q1","a":["T",3,21],"b":["B",1,23]},{"net":"RST_BTN","a":["T",3,14],"b":["T",3,32]},{"net":"TH555","a":["B",1,4],"b":["T",3,5]},{"net":"TH555","a":["B",2,4],"b":["B",1,9]},{"net":"nRST","a":["B",1,27],"b":["T",3,28]},{"net":"nRST","a":["T",2,28],"b":["T",3,43]},{"net":"GND","a":["R","TI",60],"b":["R","BO",60]}]},"L2":{"name":"P2 · MB-104 derecha · decodificador y siguiente estado","short":"P2","ncol":63,"rails":{"TO":"ALTO","TI":"GND","BI":"+5V","BO":"GND"},"parts":[{"ref":"U4","kind":"ic","value":"74LS138","legs":{"16":["B",0,10],"6":["T",4,5],"4":["T",4,7],"5":["T",4,6],"8":["T",4,3],"1":["T",4,10],"2":["T",4,9],"3":["T",4,8],"15":["B",0,9],"14":["B",0,8],"12":["B",0,6],"13":["B",0,7],"9":["B",0,3],"11":["B",0,5],"7":["T",4,4],"10":["B",0,4]},"nets":{"16":"+5V","6":"ALTO","4":"GND","5":"GND","8":"GND","1":"Q0","2":"Q1","3":"Q2","15":"nE0","14":"nE1","12":"nE2","13":"nE3","9":"nE4","11":"nE5","7":"NC_U4_7","10":"NC_U4_10"}},{"ref":"U5","kind":"ic","value":"74LS10","legs":{"14":["B",0,30],"12":["B",0,28],"1":["T",4,30],"13":["B",0,29],"6":["T",4,25],"3":["T",4,28],"8":["B",0,24],"9":["B",0,25],"11":["B",0,27],"7":["T",4,24],"2":["T",4,29],"4":["T",4,27],"5":["T",4,26],"10":["B",0,26]},"nets":{"14":"+5V","12":"D0","1":"D0_T1","13":"D0_T3","6":"D1","3":"D1_T1","8":"D2","9":"D2_T1","11":"D2_T3","7":"GND","2":"nE1","4":"nE2","5":"nE3","10":"nE4"}},{"ref":"U6","kind":"ic","value":"74LS32","legs":{"14":["B",0,49],"3":["T",4,47],"6":["T",4,44],"8":["B",0,43],"11":["B",0,46],"13":["B",0,48],"7":["T",4,43],"5":["T",4,45],"1":["T",4,49],"9":["B",0,44],"4":["T",4,46],"12":["B",0,47],"2":["T",4,48],"10":["B",0,45]},"nets":{"14":"+5V","3":"D0_T1","6":"D0_T3","8":"D1_T1","11":"D2_T3","13":"DN","7":"GND","5":"LEJOS","1":"nE0","9":"nE1","4":"nE2","12":"nE5","2":"nSOL","10":"nUP"}},{"ref":"C7","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",3],"2":["R","BO",3]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C8","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",24],"2":["R","BO",24]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C9","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",43],"2":["R","BO",43]},"nets":{"1":"+5V","2":"GND"}},{"ref":"R10","kind":"res","value":"10 kΩ","legs":{"1":["R","BI",45],"2":["B",4,45]},"nets":{"1":"+5V","2":"nUP"}},{"ref":"R11","kind":"res","value":"10 kΩ","legs":{"1":["R","BI",48],"2":["B",4,48]},"nets":{"1":"+5V","2":"DN"}},{"ref":"C17","kind":"ccap","value":"100 nF","legs":{"2":["R","BO",45],"1":["B",3,45]},"nets":{"2":"GND","1":"nUP"}},{"ref":"C18","kind":"ccap","value":"100 nF","legs":{"2":["R","BO",48],"1":["B",3,48]},"nets":{"1":"DN","2":"GND"}}],"cables":[{"net":"+5V","a":["B",4,10],"b":["R","BI",10]},{"net":"+5V","a":["B",4,30],"b":["R","BI",30]},{"net":"+5V","a":["B",4,49],"b":["R","BI",49]},{"net":"ALTO","a":["T",0,5],"b":["R","TO",5]},{"net":"D0_T1","a":["T",3,30],"b":["T",3,47]},{"net":"D0_T3","a":["B",1,29],"b":["T",3,44]},{"net":"D1_T1","a":["T",3,28],"b":["B",1,43]},{"net":"D2_T3","a":["B",1,27],"b":["B",1,46]},{"net":"GND","a":["T",0,3],"b":["R","TI",4]},{"net":"GND","a":["T",0,6],"b":["R","TI",6]},{"net":"GND","a":["T",0,7],"b":["R","TI",7]},{"net":"GND","a":["T",0,24],"b":["R","TI",24]},{"net":"GND","a":["T",0,43],"b":["R","TI",43]},{"net":"nE0","a":["B",1,9],"b":["T",3,49]},{"net":"nE1","a":["B",1,8],"b":["T",3,29]},{"net":"nE1","a":["T",2,29],"b":["B",1,44]},{"net":"nE2","a":["B",1,6],"b":["T",3,27]},{"net":"nE2","a":["T",2,27],"b":["T",3,46]},{"net":"nE3","a":["B",1,7],"b":["T",3,26]},{"net":"nE4","a":["B",1,3],"b":["B",1,26]},{"net":"nE5","a":["B",1,5],"b":["B",1,47]},{"net":"GND","a":["R","TI",61],"b":["R","BO",61]}]},"L3":{"name":"P3 · control del motor y del conteo","short":"P3","ncol":63,"rails":{"TO":"ALTO","TI":"GND","BI":"+5V","BO":"GND"},"parts":[{"ref":"U7","kind":"ic","value":"74LS32","legs":{"14":["B",0,9],"2":["T",4,8],"5":["T",4,5],"6":["T",4,4],"3":["T",4,7],"4":["T",4,6],"10":["B",0,5],"7":["T",4,3],"13":["B",0,8],"1":["T",4,9],"9":["B",0,4],"12":["B",0,7],"8":["B",0,3],"11":["B",0,6]},"nets":{"14":"+5V","2":"A","5":"B","6":"D2_T1","3":"D2_T1P","4":"D2_T1P","10":"DIR","7":"GND","13":"nDIR","1":"nE3","9":"nE4","12":"nE4","8":"nRESTA","11":"nSUMA"}},{"ref":"U8","kind":"ic","value":"74LS153","legs":{"16":["B",0,25],"11":["B",0,20],"13":["B",0,22],"3":["T",4,23],"5":["T",4,21],"6":["T",4,20],"10":["B",0,19],"12":["B",0,21],"7":["T",4,19],"14":["B",0,23],"1":["T",4,25],"4":["T",4,22],"8":["T",4,18],"15":["B",0,24],"9":["B",0,18],"2":["T",4,24]},"nets":{"16":"+5V","11":"A","13":"A","3":"ALTO","5":"B","6":"B","10":"B","12":"B","7":"DDIR","14":"DIR","1":"GND","4":"GND","8":"GND","15":"GND","9":"LEJOS","2":"nE0"}},{"ref":"U9","kind":"ic","value":"74LS02","legs":{"14":["B",0,41],"11":["B",0,38],"12":["B",0,39],"7":["T",4,35],"9":["B",0,36],"8":["B",0,35],"1":["T",4,41],"4":["T",4,38],"2":["T",4,40],"3":["T",4,39],"5":["T",4,37],"6":["T",4,36],"10":["B",0,37],"13":["B",0,40]},"nets":{"14":"+5V","11":"A_LUGAR","12":"B","7":"GND","9":"GND","8":"LLENO","1":"NOR_AB","4":"NOR_CD","2":"QA","3":"QB","5":"QC","6":"QD","10":"nLLENO","13":"nSOL"}},{"ref":"U10","kind":"ic","value":"74LS08","legs":{"14":["B",0,56],"4":["T",4,53],"10":["B",0,52],"13":["B",0,55],"6":["T",4,51],"7":["T",4,50],"3":["T",4,54],"1":["T",4,56],"2":["T",4,55],"11":["B",0,53],"9":["B",0,51],"12":["B",0,54],"5":["T",4,52],"8":["B",0,50]},"nets":{"14":"+5V","4":"A","10":"ALTO","13":"ALTO","6":"A_LUGAR","7":"GND","3":"LLENO","1":"NOR_AB","2":"NOR_CD","11":"nBAJA","9":"nE1","12":"nE5","5":"nLLENO","8":"nSUBE"}},{"ref":"C10","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",3],"2":["R","BO",3]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C11","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",18],"2":["R","BO",18]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C12","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",35],"2":["R","BO",35]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C13","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",49],"2":["R","BO",49]},"nets":{"1":"+5V","2":"GND"}}],"cables":[{"net":"+5V","a":["B",4,9],"b":["R","BI",9]},{"net":"+5V","a":["B",4,25],"b":["R","BI",25]},{"net":"+5V","a":["B",4,41],"b":["R","BI",41]},{"net":"+5V","a":["B",4,56],"b":["R","BI",55]},{"net":"A","a":["T",3,8],"b":["B",1,20]},{"net":"A","a":["B",2,20],"b":["B",1,22]},{"net":"A","a":["B",2,22],"b":["T",2,53]},{"net":"ALTO","a":["T",0,23],"b":["R","TO",23]},{"net":"ALTO","a":["B",1,52],"b":["R","TO",52]},{"net":"ALTO","a":["B",1,55],"b":["R","TO",55]},{"net":"A_LUGAR","a":["B",1,38],"b":["T",3,51]},{"net":"B","a":["T",3,5],"b":["T",3,20]},{"net":"B","a":["T",2,20],"b":["T",3,21]},{"net":"B","a":["T",2,21],"b":["B",1,21]},{"net":"B","a":["B",2,21],"b":["B",1,19]},{"net":"B","a":["B",3,21],"b":["B",1,39]},{"net":"D2_T1P","a":["T",3,6],"b":["T",3,7]},{"net":"DIR","a":["B",2,5],"b":["B",1,23]},{"net":"GND","a":["T",0,3],"b":["R","TI",3]},{"net":"GND","a":["T",0,18],"b":["R","TI",18]},{"net":"GND","a":["T",0,22],"b":["R","TI",22]},{"net":"GND","a":["B",4,24],"b":["R","BO",24]},{"net":"GND","a":["T",0,25],"b":["R","TI",25]},{"net":"GND","a":["T",0,35],"b":["R","TI",35]},{"net":"GND","a":["B",4,36],"b":["R","BO",36]},{"net":"GND","a":["T",0,50],"b":["R","TI",49]},{"net":"LLENO","a":["B",1,35],"b":["T",3,54]},{"net":"NOR_AB","a":["T",3,41],"b":["T",3,56]},{"net":"NOR_CD","a":["T",3,38],"b":["T",3,55]},{"net":"nE4","a":["B",2,4],"b":["B",1,7]},{"net":"nLLENO","a":["B",1,37],"b":["T",3,52]},{"net":"GND","a":["R","TI",61],"b":["R","BO",61]}]},"L4":{"name":"P4 · contador y display","short":"P4","ncol":63,"rails":{"TO":"ALTO","TI":"GND","BI":"+5V","BO":"GND"},"parts":[{"ref":"U11","kind":"ic","value":"74LS192","legs":{"16":["B",0,11],"8":["T",4,4],"14":["B",0,9],"15":["B",0,10],"1":["T",4,11],"10":["B",0,5],"9":["B",0,4],"3":["T",4,9],"2":["T",4,10],"6":["T",4,6],"7":["T",4,5],"4":["T",4,8],"11":["B",0,6],"5":["T",4,7],"12":["B",0,7],"13":["B",0,8]},"nets":{"16":"+5V","8":"GND","14":"GND","15":"P0","1":"P1","10":"P2","9":"P3","3":"QA","2":"QB","6":"QC","7":"QD","4":"nRESTA","11":"nRST","5":"nSUMA","12":"NC_U11_12","13":"NC_U11_13"}},{"ref":"SW2","kind":"dipsw","value":"DIP switch de 4","legs":{"1":["T",4,21],"2":["T",4,20],"3":["T",4,19],"4":["T",4,18],"8":["B",0,21],"7":["B",0,20],"6":["B",0,19],"5":["B",0,18]},"nets":{"1":"+5V","2":"+5V","3":"+5V","4":"+5V","8":"P0","7":"P1","6":"P2","5":"P3"}},{"ref":"U12","kind":"ic","value":"74LS47","legs":{"16":["B",0,35],"3":["T",4,33],"4":["T",4,32],"5":["T",4,31],"8":["T",4,28],"7":["T",4,29],"1":["T",4,35],"2":["T",4,34],"6":["T",4,30],"13":["B",0,32],"12":["B",0,31],"11":["B",0,30],"10":["B",0,29],"9":["B",0,28],"15":["B",0,34],"14":["B",0,33]},"nets":{"16":"+5V","3":"ALTO","4":"ALTO","5":"ALTO","8":"GND","7":"QA","1":"QB","2":"QC","6":"QD","13":"SEG_A","12":"SEG_B","11":"SEG_C","10":"SEG_D","9":"SEG_E","15":"SEG_F","14":"SEG_G"}},{"ref":"DS1","kind":"display","value":"SA56-11EWA","legs":{"1":["B",1,50],"2":["B",1,51],"3":["B",1,52],"4":["B",1,53],"5":["B",1,54],"6":["T",2,54],"7":["T",2,53],"8":["T",2,52],"9":["T",2,51],"10":["T",2,50]},"nets":{"3":"+5V","8":"+5V","7":"DSP_A","6":"DSP_B","4":"DSP_C","2":"DSP_D","1":"DSP_E","9":"DSP_F","10":"DSP_G","5":"NC_DS1_5"}},{"ref":"C14","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",4],"2":["R","BO",4]},"nets":{"1":"+5V","2":"GND"}},{"ref":"C15","kind":"ccap","value":"0.1 µF","legs":{"1":["R","BI",28],"2":["R","BO",28]},"nets":{"1":"+5V","2":"GND"}},{"ref":"R6","kind":"res","value":"1 kΩ","legs":{"2":["R","BO",10],"1":["B",4,10]},"nets":{"2":"GND","1":"P0"}},{"ref":"R7","kind":"res","value":"1 kΩ","legs":{"2":["R","TI",11],"1":["T",0,11]},"nets":{"2":"GND","1":"P1"}},{"ref":"R8","kind":"res","value":"1 kΩ","legs":{"2":["R","BO",5],"1":["B",4,5]},"nets":{"2":"GND","1":"P2"}},{"ref":"R9","kind":"res","value":"1 kΩ","legs":{"2":["R","BO",3],"1":["B",4,4]},"nets":{"2":"GND","1":"P3"}},{"ref":"D1","kind":"led","value":"LED amarillo 5 mm","legs":{"A":["T",1,36],"K":["T",1,37]},"nets":{"A":"LED_LL","K":"nLLENO"}},{"ref":"R12","kind":"res","value":"470 Ω","legs":{"1":["R","BI",36],"2":["B",4,36]},"nets":{"1":"+5V","2":"LED_LL"}},{"ref":"R15","kind":"res","value":"330 Ω","legs":{"1":["B",3,32],"2":["B",3,37]},"nets":{"2":"DSP_A","1":"SEG_A"}},{"ref":"R16","kind":"res","value":"330 Ω","legs":{"1":["B",3,31],"2":["B",3,27]},"nets":{"2":"DSP_B","1":"SEG_B"}},{"ref":"R17","kind":"res","value":"330 Ω","legs":{"1":["B",2,30],"2":["B",2,26]},"nets":{"2":"DSP_C","1":"SEG_C"}},{"ref":"R18","kind":"res","value":"330 Ω","legs":{"1":["B",4,29],"2":["B",4,25]},"nets":{"2":"DSP_D","1":"SEG_D"}},{"ref":"R19","kind":"res","value":"330 Ω","legs":{"1":["B",1,28],"2":["B",1,24]},"nets":{"2":"DSP_E","1":"SEG_E"}},{"ref":"R20","kind":"res","value":"330 Ω","legs":{"1":["B",2,34],"2":["B",2,38]},"nets":{"2":"DSP_F","1":"SEG_F"}},{"ref":"R21","kind":"res","value":"330 Ω","legs":{"2":["T",1,50],"1":["T",1,46]},"nets":{"2":"DSP_G","1":"SEG_G"}}],"cables":[{"net":"+5V","a":["B",4,11],"b":["R","BI",11]},{"net":"+5V","a":["T",3,18],"b":["R","BI",18]},{"net":"+5V","a":["T",3,19],"b":["R","BI",19]},{"net":"+5V","a":["T",3,20],"b":["R","BI",21]},{"net":"+5V","a":["T",3,21],"b":["R","BI",22]},{"net":"+5V","a":["B",4,35],"b":["R","BI",35]},{"net":"+5V","a":["B",4,52],"b":["R","BI",52]},{"net":"+5V","a":["T",1,52],"b":["R","BI",51]},{"net":"ALTO","a":["T",0,31],"b":["R","TO",31]},{"net":"ALTO","a":["T",0,32],"b":["R","TO",33]},{"net":"ALTO","a":["T",0,33],"b":["R","TO",34]},{"net":"DSP_A","a":["B",1,37],"b":["T",1,53]},{"net":"DSP_B","a":["B",0,27],"b":["T",1,54]},{"net":"DSP_C","a":["B",3,26],"b":["B",2,53]},{"net":"DSP_D","a":["B",2,25],"b":["B",2,51]},{"net":"DSP_E","a":["B",2,24],"b":["B",2,50]},{"net":"DSP_F","a":["B",1,38],"b":["T",1,51]},{"net":"GND","a":["T",0,4],"b":["R","TI",3]},{"net":"GND","a":["B",4,9],"b":["R","BO",9]},{"net":"GND","a":["T",0,28],"b":["R","TI",28]},{"net":"LED_LL","a":["T",3,36],"b":["B",1,36]},{"net":"P0","a":["B",1,10],"b":["B",1,21]},{"net":"P1","a":["T",3,11],"b":["B",1,20]},{"net":"P2","a":["B",1,5],"b":["B",1,19]},{"net":"P3","a":["B",1,4],"b":["B",1,18]},{"net":"QA","a":["T",3,9],"b":["T",3,29]},{"net":"QB","a":["T",3,10],"b":["T",3,35]},{"net":"QC","a":["T",3,6],"b":["T",3,34]},{"net":"QD","a":["T",3,5],"b":["T",3,30]},{"net":"SEG_G","a":["B",1,33],"b":["T",3,46]},{"net":"GND","a":["R","TI",61],"b":["R","BO",61]}]},"S":{"name":"P5 · sensores (barreras A y B)","short":"P5","ncol":63,"rails":{"TO":"+5V","TI":"GND","BI":"+5V","BO":"GND"},"parts":[{"ref":"IRA","kind":"ledir","value":"LED infrarrojo 5 mm","legs":{"A":["T",1,61],"K":["T",1,62]},"nets":{"A":"IR_A","K":"GND"}},{"ref":"FTA","kind":"photo","value":"Fototransistor infrarrojo 5 mm","legs":{"C":["T",1,57],"E":["T",1,58]},"nets":{"C":"FOTO_A","E":"GND"}},{"ref":"IRB","kind":"ledir","value":"LED infrarrojo 5 mm","legs":{"A":["T",1,40],"K":["T",1,41]},"nets":{"A":"IR_B","K":"GND"}},{"ref":"FTB","kind":"photo","value":"Fototransistor infrarrojo 5 mm","legs":{"C":["T",1,36],"E":["T",1,37]},"nets":{"C":"FOTO_B","E":"GND"}},{"ref":"RV1","kind":"trim","value":"10 kΩ (trimpot)","legs":{"1":["T",2,52],"2":["T",1,53],"3":["T",2,54]},"nets":{"1":"+5V","3":"GND","2":"UMB_A"}},{"ref":"RV2","kind":"trim","value":"10 kΩ (trimpot)","legs":{"1":["T",2,31],"2":["T",1,32],"3":["T",2,33]},"nets":{"1":"+5V","3":"GND","2":"UMB_B"}},{"ref":"U1","kind":"ic","value":"LM393","legs":{"8":["B",0,47],"1":["T",4,47],"7":["B",0,46],"3":["T",4,45],"5":["B",0,44],"4":["T",4,44],"2":["T",4,46],"6":["B",0,45]},"nets":{"8":"+5V","1":"A","7":"B","3":"CMP_A","5":"CMP_B","4":"GND","2":"UMB_A","6":"UMB_B"}},{"ref":"R1","kind":"res","value":"220 Ω","legs":{"1":["R","TO",61],"2":["T",0,61]},"nets":{"1":"+5V","2":"IR_A"}},{"ref":"R2","kind":"res","value":"10 kΩ","legs":{"1":["R","TO",57],"2":["T",0,57]},"nets":{"1":"+5V","2":"FOTO_A"}},{"ref":"R3","kind":"res","value":"10 kΩ","legs":{"1":["T",2,57],"2":["T",2,60]},"nets":{"2":"CMP_A","1":"FOTO_A"}},{"ref":"R4","kind":"res","value":"220 kΩ","legs":{"1":["T",1,47],"2":["T",1,45]},"nets":{"1":"A","2":"CMP_A"}},{"ref":"R5","kind":"res","value":"4.7 kΩ","legs":{"1":["R","TO",47],"2":["T",0,47]},"nets":{"1":"+5V","2":"A"}},{"ref":"R6","kind":"res","value":"220 Ω","legs":{"1":["R","TO",40],"2":["T",0,40]},"nets":{"1":"+5V","2":"IR_B"}},{"ref":"R7","kind":"res","value":"10 kΩ","legs":{"1":["R","TO",36],"2":["T",0,36]},"nets":{"1":"+5V","2":"FOTO_B"}},{"ref":"R8","kind":"res","value":"10 kΩ","legs":{"1":["T",2,36],"2":["T",2,39]},"nets":{"2":"CMP_B","1":"FOTO_B"}},{"ref":"R9","kind":"res","value":"220 kΩ","legs":{"1":["B",3,46],"2":["B",3,44]},"nets":{"1":"B","2":"CMP_B"}},{"ref":"R10","kind":"res","value":"4.7 kΩ","legs":{"1":["R","BI",46],"2":["B",4,46]},"nets":{"1":"+5V","2":"B"}},{"ref":"C2","kind":"ccap","value":"0.1 µF","legs":{"1":["R","TO",12],"2":["R","TI",12]},"nets":{"1":"+5V","2":"GND"}}],"cables":[{"net":"+5V","a":["T",0,31],"b":["R","TO",31]},{"net":"+5V","a":["B",4,47],"b":["R","BI",47]},{"net":"+5V","a":["T",0,52],"b":["R","TO",52]},{"net":"CMP_A","a":["T",3,45],"b":["T",3,60]},{"net":"CMP_B","a":["T",3,39],"b":["B",1,44]},{"net":"GND","a":["T",0,33],"b":["R","TI",33]},{"net":"GND","a":["T",0,37],"b":["R","TI",37]},{"net":"GND","a":["T",0,41],"b":["R","TI",41]},{"net":"GND","a":["T",0,44],"b":["R","TI",43]},{"net":"GND","a":["T",0,54],"b":["R","TI",54]},{"net":"GND","a":["T",0,58],"b":["R","TI",58]},{"net":"GND","a":["T",0,62],"b":["R","TI",61]},{"net":"UMB_A","a":["T",3,46],"b":["T",3,53]},{"net":"UMB_B","a":["T",3,32],"b":["B",1,45]},{"net":"+5V","a":["R","TO",60],"b":["R","BI",61]},{"net":"GND","a":["R","TI",60],"b":["R","BO",61]}]}},"links":[{"net":"+5V","b1":"L1","a":["R","BI",6],"b2":"L2","b":["R","BI",6]},{"net":"GND","b1":"L1","a":["R","BO",5],"b2":"L2","b":["R","TI",5]},{"net":"ALTO","b1":"L1","a":["B",3,60],"b2":"L2","b":["R","TO",60]},{"net":"+5V","b1":"L2","a":["R","BI",4],"b2":"L3","b":["R","BI",4]},{"net":"GND","b1":"L2","a":["R","BO",4],"b2":"L3","b":["R","TI",4]},{"net":"ALTO","b1":"L2","a":["R","TO",3],"b2":"L3","b":["R","TO",3]},{"net":"+5V","b1":"L3","a":["R","BI",5],"b2":"L4","b":["R","BI",5]},{"net":"GND","b1":"L3","a":["R","BO",4],"b2":"L4","b":["R","TI",4]},{"net":"ALTO","b1":"L3","a":["R","TO",4],"b2":"L4","b":["R","TO",4]},{"net":"+5V","b1":"L4","a":["R","BI",3],"b2":"S","b":["R","TO",3]},{"net":"GND","b1":"L4","a":["R","BO",6],"b2":"S","b":["R","TI",6]},{"net":"A","b1":"L3","a":["T",3,53],"b2":"L4","b":["B",0,47]},{"net":"A","b1":"L4","a":["B",4,47],"b2":"S","b":["T",2,47]},{"net":"B","b1":"L3","a":["B",4,39],"b2":"L4","b":["B",0,46]},{"net":"B","b1":"L4","a":["B",4,46],"b2":"S","b":["B",1,46]},{"net":"D0","b1":"L1","a":["T",3,27],"b2":"L2","b":["B",1,28]},{"net":"D1","b1":"L1","a":["B",4,26],"b2":"L2","b":["T",0,25]},{"net":"D2","b1":"L1","a":["T",3,45],"b2":"L2","b":["B",1,24]},{"net":"D2_T1","b1":"L2","a":["B",4,25],"b2":"L3","b":["T",0,4]},{"net":"DDIR","b1":"L1","a":["B",4,44],"b2":"L2","b":["B",0,19]},{"net":"DDIR","b1":"L2","a":["B",4,19],"b2":"L3","b":["T",0,19]},{"net":"DIR","b1":"L1","a":["B",4,41],"b2":"L2","b":["B",0,2]},{"net":"DIR","b1":"L2","a":["B",4,2],"b2":"L3","b":["B",1,5]},{"net":"LEJOS","b1":"L2","a":["T",3,45],"b2":"L3","b":["B",1,18]},{"net":"Q0","b1":"L1","a":["T",3,24],"b2":"L2","b":["T",0,10]},{"net":"Q1","b1":"L1","a":["B",4,23],"b2":"L2","b":["T",0,9]},{"net":"Q2","b1":"L1","a":["T",3,42],"b2":"L2","b":["T",0,8]},{"net":"QA","b1":"L3","a":["T",3,40],"b2":"L4","b":["T",0,29]},{"net":"QB","b1":"L3","a":["T",3,39],"b2":"L4","b":["T",0,35]},{"net":"QC","b1":"L3","a":["T",3,37],"b2":"L4","b":["T",0,34]},{"net":"QD","b1":"L3","a":["T",3,36],"b2":"L4","b":["T",0,30]},{"net":"nDIR","b1":"L1","a":["B",4,40],"b2":"L2","b":["B",0,11]},{"net":"nDIR","b1":"L2","a":["B",4,11],"b2":"L3","b":["B",1,8]},{"net":"nE0","b1":"L2","a":["B",4,9],"b2":"L3","b":["T",0,24]},{"net":"nE1","b1":"L2","a":["B",4,44],"b2":"L3","b":["B",1,51]},{"net":"nE3","b1":"L2","a":["B",4,7],"b2":"L3","b":["T",0,9]},{"net":"nE4","b1":"L2","a":["B",4,3],"b2":"L3","b":["B",1,4]},{"net":"nE5","b1":"L2","a":["B",4,47],"b2":"L3","b":["B",1,54]},{"net":"nLLENO","b1":"L3","a":["B",4,37],"b2":"L4","b":["T",0,37]},{"net":"nRESTA","b1":"L3","a":["B",4,3],"b2":"L4","b":["T",0,8]},{"net":"nRST","b1":"L1","a":["B",3,27],"b2":"L2","b":["B",0,1]},{"net":"nRST","b1":"L2","a":["B",4,1],"b2":"L3","b":["B",0,2]},{"net":"nRST","b1":"L3","a":["B",4,2],"b2":"L4","b":["B",1,6]},{"net":"nSOL","b1":"L2","a":["T",3,48],"b2":"L3","b":["B",1,40]},{"net":"nSUMA","b1":"L3","a":["B",4,6],"b2":"L4","b":["T",0,7]}],"off":[{"net":"+5V","board":"L1","a":["R","BI",59],"to":"F"},{"net":"GND","board":"L1","a":["R","TI",61],"to":"F"},{"net":"nUP","board":"L2","a":["B",1,45],"to":"SW"},{"net":"DN","board":"L2","a":["B",1,48],"to":"SW"},{"net":"GND","board":"L2","a":["R","TI",3],"to":"SW"},{"net":"nBAJA","board":"L3","a":["B",1,53],"to":"L298"},{"net":"nSUBE","board":"L3","a":["B",1,50],"to":"L298"}],"circ":{"C4":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C5":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C6":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C7":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C8":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C9":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C10":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C11":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C12":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C13":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C14":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C15":{"value":"0.1 µF","pins":{"1":"+5V","2":"GND"}},"C16":{"value":"100 µF, 16 V","pins":{"+":"+5V","-":"GND"}},"DS1":{"value":"SA56-11EWA","pins":{"3":"+5V","8":"+5V","7":"DSP_A","6":"DSP_B","4":"DSP_C","2":"DSP_D","1":"DSP_E","9":"DSP_F","10":"DSP_G","5":"NC_DS1_5"}},"R1":{"value":"1 kΩ","pins":{"1":"+5V","2":"DIS555"}},"R3":{"value":"1 kΩ","pins":{"1":"+5V","2":"ALTO"}},"R4":{"value":"4.7 kΩ","pins":{"1":"+5V","2":"nRST"}},"R10":{"value":"10 kΩ","pins":{"1":"+5V","2":"nUP"}},"R11":{"value":"10 kΩ","pins":{"1":"+5V","2":"DN"}},"R12":{"value":"470 Ω","pins":{"1":"+5V","2":"LED_LL"}},"R13":{"value":"470 Ω","pins":{"1":"+5V","2":"LED_VE"}},"R14":{"value":"470 Ω","pins":{"1":"+5V","2":"LED_RO"}},"SW2":{"value":"DIP switch de 4","pins":{"1":"+5V","2":"+5V","3":"+5V","4":"+5V","8":"P0","7":"P1","6":"P2","5":"P3"}},"U1":{"value":"NE555","pins":{"4":"+5V","8":"+5V","3":"CLK","5":"CV555","7":"DIS555","1":"GND","2":"TH555","6":"TH555"}},"U2":{"value":"74LS74","pins":{"14":"+5V","4":"ALTO","10":"ALTO","3":"CLK","11":"CLK","2":"D0","12":"D1","7":"GND","5":"Q0","9":"Q1","8":"nQ1","1":"nRST","13":"nRST","6":"NC_U2_6"}},"U3":{"value":"74LS74","pins":{"14":"+5V","1":"ALTO","10":"ALTO","13":"ALTO","3":"CLK","11":"CLK","2":"D2","12":"DDIR","9":"DIR","7":"GND","5":"Q2","8":"nDIR","4":"nRST","6":"NC_U3_6"}},"U4":{"value":"74LS138","pins":{"16":"+5V","6":"ALTO","4":"GND","5":"GND","8":"GND","1":"Q0","2":"Q1","3":"Q2","15":"nE0","14":"nE1","12":"nE2","13":"nE3","9":"nE4","11":"nE5","7":"NC_U4_7","10":"NC_U4_10"}},"U5":{"value":"74LS10","pins":{"14":"+5V","12":"D0","1":"D0_T1","13":"D0_T3","6":"D1","3":"D1_T1","8":"D2","9":"D2_T1","11":"D2_T3","7":"GND","2":"nE1","4":"nE2","5":"nE3","10":"nE4"}},"U6":{"value":"74LS32","pins":{"14":"+5V","3":"D0_T1","6":"D0_T3","8":"D1_T1","11":"D2_T3","13":"DN","7":"GND","5":"LEJOS","1":"nE0","9":"nE1","4":"nE2","12":"nE5","2":"nSOL","10":"nUP"}},"U7":{"value":"74LS32","pins":{"14":"+5V","2":"A","5":"B","6":"D2_T1","3":"D2_T1P","4":"D2_T1P","10":"DIR","7":"GND","13":"nDIR","1":"nE3","9":"nE4","12":"nE4","8":"nRESTA","11":"nSUMA"}},"U8":{"value":"74LS153","pins":{"16":"+5V","11":"A","13":"A","3":"ALTO","5":"B","6":"B","10":"B","12":"B","7":"DDIR","14":"DIR","1":"GND","4":"GND","8":"GND","15":"GND","9":"LEJOS","2":"nE0"}},"U9":{"value":"74LS02","pins":{"14":"+5V","11":"A_LUGAR","12":"B","7":"GND","9":"GND","8":"LLENO","1":"NOR_AB","4":"NOR_CD","2":"QA","3":"QB","5":"QC","6":"QD","10":"nLLENO","13":"nSOL"}},"U10":{"value":"74LS08","pins":{"14":"+5V","4":"A","10":"ALTO","13":"ALTO","6":"A_LUGAR","7":"GND","3":"LLENO","1":"NOR_AB","2":"NOR_CD","11":"nBAJA","9":"nE1","12":"nE5","5":"nLLENO","8":"nSUBE"}},"U11":{"value":"74LS192","pins":{"16":"+5V","8":"GND","14":"GND","15":"P0","1":"P1","10":"P2","9":"P3","3":"QA","2":"QB","6":"QC","7":"QD","4":"nRESTA","11":"nRST","5":"nSUMA","12":"NC_U11_12","13":"NC_U11_13"}},"U12":{"value":"74LS47","pins":{"16":"+5V","3":"ALTO","4":"ALTO","5":"ALTO","8":"GND","7":"QA","1":"QB","2":"QC","6":"QD","13":"SEG_A","12":"SEG_B","11":"SEG_C","10":"SEG_D","9":"SEG_E","15":"SEG_F","14":"SEG_G"}},"C2":{"value":"10 nF","pins":{"1":"CV555","2":"GND"}},"R2":{"value":"6.8 kΩ","pins":{"1":"DIS555","2":"TH555"}},"C18":{"value":"100 nF","pins":{"1":"DN","2":"GND"}},"R15":{"value":"330 Ω","pins":{"2":"DSP_A","1":"SEG_A"}},"R16":{"value":"330 Ω","pins":{"2":"DSP_B","1":"SEG_B"}},"R17":{"value":"330 Ω","pins":{"2":"DSP_C","1":"SEG_C"}},"R18":{"value":"330 Ω","pins":{"2":"DSP_D","1":"SEG_D"}},"R19":{"value":"330 Ω","pins":{"2":"DSP_E","1":"SEG_E"}},"R20":{"value":"330 Ω","pins":{"2":"DSP_F","1":"SEG_F"}},"R21":{"value":"330 Ω","pins":{"2":"DSP_G","1":"SEG_G"}},"C1":{"value":"1 µF, 50 V","pins":{"-":"GND","+":"TH555"}},"C3":{"value":"100 µF, 16 V","pins":{"-":"GND","+":"nRST"}},"C17":{"value":"100 nF","pins":{"2":"GND","1":"nUP"}},"R6":{"value":"1 kΩ","pins":{"2":"GND","1":"P0"}},"R7":{"value":"1 kΩ","pins":{"2":"GND","1":"P1"}},"R8":{"value":"1 kΩ","pins":{"2":"GND","1":"P2"}},"R9":{"value":"1 kΩ","pins":{"2":"GND","1":"P3"}},"SW1":{"value":"Botón táctil","pins":{"2":"GND","1":"RST_BTN"}},"D1":{"value":"LED amarillo 5 mm","pins":{"A":"LED_LL","K":"nLLENO"}},"D3":{"value":"LED rojo 5 mm","pins":{"A":"LED_RO","K":"Q1"}},"D2":{"value":"LED verde 5 mm","pins":{"A":"LED_VE","K":"nQ1"}},"R5":{"value":"100 Ω","pins":{"2":"RST_BTN","1":"nRST"}}},"pcb":{"T1":{"borde":[30.0,30.0,130.0,105.0],"fps":[{"ref":"C2","fp":"C_Disc_D5.0mm_W2.5mm_P5.00mm","val":"0.33 µF","X":75.72,"Y":45.875,"R":-90.0,"pads":[{"n":"1","p":[75.72,45.875],"l":[0.0,0.0],"d":1.8,"net":"VCD"},{"n":"2","p":[75.72,50.875],"l":[5.0,0.0],"d":1.8,"net":"GND"}],"caja":[0.0,-1.25,5.0,1.25],"refl":false},{"ref":"RV1","fp":"Potentiometer_Bourns_3386P_Vertical","val":"2 kΩ (trimpot)","X":70.005,"Y":64.289999,"R":0.0,"pads":[{"n":"1","p":[70.005,64.29],"l":[0.0,0.0],"d":1.8,"net":"ADJ"},{"n":"2","p":[72.545,61.75],"l":[2.54,-2.54],"d":1.8,"net":"GND"},{"n":"3","p":[70.005,59.21],"l":[0.0,-5.08],"d":1.8,"net":"GND"}],"caja":[-4.78,-7.305,4.75,2.225],"refl":false},{"ref":"U1","fp":"TO-220-3_Vertical","val":"LM7805","X":78.259999,"Y":40.16,"R":0.0,"pads":[{"n":"1","p":[78.26,40.16],"l":[0.0,0.0],"d":2.0,"net":"VCD"},{"n":"2","p":[80.8,40.16],"l":[2.54,0.0],"d":2.0,"net":"GND"},{"n":"3","p":[83.34,40.16],"l":[5.08,0.0],"d":2.0,"net":"+5V"}],"caja":[-2.46,-3.15,7.54,1.25],"refl":true},{"ref":"J1","fp":"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal","val":"Bornera 2 polos","X":35.715,"Y":71.91,"R":90.0,"pads":[{"n":"1","p":[35.715,71.91],"l":[0.0,0.0],"d":2.6,"net":"VCA_1"},{"n":"2","p":[35.715,66.83],"l":[5.08,0.0],"d":2.6,"net":"VCA_2"}],"caja":[-2.54,-5.2,7.62,4.6],"refl":true},{"ref":"C4","fp":"C_Disc_D5.0mm_W2.5mm_P5.00mm","val":"0.1 µF","X":71.91,"Y":45.875,"R":-90.0,"pads":[{"n":"1","p":[71.91,45.875],"l":[0.0,0.0],"d":1.8,"net":"VCD"},{"n":"2","p":[71.91,50.875],"l":[5.0,0.0],"d":1.8,"net":"GND"}],"caja":[0.0,-1.25,5.0,1.25],"refl":false},{"ref":"U2","fp":"TO-220-3_Vertical","val":"LM317","X":59.845,"Y":40.16,"R":0.0,"pads":[{"n":"1","p":[59.845,40.16],"l":[0.0,0.0],"d":2.0,"net":"ADJ"},{"n":"2","p":[62.385,40.16],"l":[2.54,0.0],"d":2.0,"net":"VM"},{"n":"3","p":[64.925,40.16],"l":[5.08,0.0],"d":2.0,"net":"VCD"}],"caja":[-2.46,-3.15,7.54,1.25],"refl":true},{"ref":"J2","fp":"TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal","val":"Bornera 3 polos","X":124.615,"Y":59.845,"R":-90.0,"pads":[{"n":"1","p":[124.615,59.845],"l":[0.0,0.0],"d":2.6,"net":"VM"},{"n":"2","p":[124.615,64.925],"l":[5.08,0.0],"d":2.6,"net":"+5V"},{"n":"3","p":[124.615,70.005],"l":[10.16,0.0],"d":2.6,"net":"GND"}],"caja":[-2.54,-5.2,12.7,4.6],"refl":true},{"ref":"BR1","fp":"Diode_Bridge_Vishay_KBPM","val":"KBP206G (puente de 2 A)","X":47.78,"Y":78.259999,"R":90.0,"pads":[{"n":"1","p":[47.78,78.26],"l":[0.0,0.0],"d":2.6,"net":"VCD"},{"n":"2","p":[47.78,74.41],"l":[3.85,0.0],"d":2.6,"net":"VCA_1"},{"n":"3","p":[47.78,70.56],"l":[7.7,0.0],"d":2.6,"net":"VCA_2"},{"n":"4","p":[47.78,66.71],"l":[11.55,0.0],"d":2.6,"net":"GND"}],"caja":[-1.59,-2.41,13.14,2.415],"refl":false},{"ref":"R1","fp":"R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal","val":"240 Ω","X":63.02,"Y":45.875,"R":-90.0,"pads":[{"n":"1","p":[63.02,45.875],"l":[0.0,0.0],"d":1.8,"net":"VM"},{"n":"2","p":[63.02,56.035],"l":[10.16,0.0],"d":1.8,"net":"ADJ"}],"caja":[0.0,-1.25,10.16,1.25],"refl":false},{"ref":"C1","fp":"CP_Radial_D13.0mm_P5.00mm","val":"2200 µF, 25 V","X":57.94,"Y":80.164999,"R":90.0,"pads":[{"n":"1","p":[57.94,80.165],"l":[0.0,0.0],"d":2.6,"net":"VCD"},{"n":"2","p":[57.94,75.165],"l":[5.0,0.0],"d":2.6,"net":"GND"}],"caja":[-3.082015,-3.4975,9.0,0.0],"refl":false},{"ref":"J3","fp":"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal","val":"Bornera 2 polos","X":124.615,"Y":82.07,"R":-90.0,"pads":[{"n":"1","p":[124.615,82.07],"l":[0.0,0.0],"d":2.6,"net":"+5V"},{"n":"2","p":[124.615,87.15],"l":[5.08,0.0],"d":2.6,"net":"GND"}],"caja":[-2.54,-5.2,7.62,4.6],"refl":true},{"ref":"C3","fp":"C_Disc_D5.0mm_W2.5mm_P5.00mm","val":"0.1 µF","X":85.88,"Y":45.875,"R":-90.0,"pads":[{"n":"1","p":[85.88,45.875],"l":[0.0,0.0],"d":1.8,"net":"+5V"},{"n":"2","p":[85.88,50.875],"l":[5.0,0.0],"d":1.8,"net":"GND"}],"caja":[0.0,-1.25,5.0,1.25],"refl":false},{"ref":"C5","fp":"CP_Radial_D5.0mm_P2.00mm","val":"10 µF, 25 V","X":67.465,"Y":49.685,"R":-90.0,"pads":[{"n":"1","p":[67.465,49.685],"l":[0.0,0.0],"d":1.46,"net":"VM"},{"n":"2","p":[67.465,51.685],"l":[2.0,0.0],"d":1.46,"net":"GND"}],"caja":[-1.133605,-1.3375,3.5,0.0],"refl":false}],"segs":[[65.56,54.129999,65.56,76.99,0.8,"F.Cu","VCD"],[56.67,78.895,57.94,80.164999,0.8,"B.Cu","VCD"],[75.72,45.24,75.72,45.875,0.8,"B.Cu","VCD"],[64.289999,48.415,64.289999,52.86,2.0,"B.Cu","VCD"],[77.625,41.43,78.259999,40.16,0.8,"B.Cu","VCD"],[75.72,43.335,77.625,41.43,2.0,"B.Cu","VCD"],[49.05,78.895,47.78,78.259999,0.8,"B.Cu","VCD"],[72.545,45.875,71.91,45.875,0.8,"B.Cu","VCD"],[71.275,45.875,70.64,45.875,2.0,"B.Cu","VCD"],[64.289999,52.86,65.56,54.129999,1.8,"B.Cu","VCD"],[75.085,45.875,75.72,45.875,0.8,"B.Cu","VCD"],[68.735,43.97,64.289999,48.415,2.0,"B.Cu","VCD"],[70.64,45.875,65.56,40.795,2.0,"B.Cu","VCD"],[65.56,76.99,61.114999,76.99,1.8,"B.Cu","VCD"],[72.545,45.875,75.085,45.875,2.0,"B.Cu","VCD"],[71.275,45.875,71.91,45.875,0.8,"B.Cu","VCD"],[65.56,40.795,64.925,40.16,0.8,"B.Cu","VCD"],[75.72,45.24,75.72,43.335,2.0,"B.Cu","VCD"],[56.67,78.895,49.05,78.895,2.0,"B.Cu","VCD"],[61.114999,76.99,59.21,78.895,2.0,"B.Cu","VCD"],[59.21,78.895,57.94,80.164999,0.8,"B.Cu","VCD"],[85.245,50.955,85.88,50.875,0.8,"B.Cu","GND"],[57.305,74.45,57.94,75.164999,0.8,"B.Cu","GND"],[49.05,67.465,48.415,67.465,2.0,"B.Cu","GND"],[75.085,50.955,75.72,50.875,0.8,"B.Cu","GND"],[68.1,52.225,67.465,51.685,0.8,"B.Cu","GND"],[70.005,58.575,70.005,54.129999,2.0,"B.Cu","GND"],[48.415,67.465,47.78,66.709999,0.8,"B.Cu","GND"],[72.545,50.955,75.085,50.955,2.0,"B.Cu","GND"],[121.44,83.975,123.98,86.515,2.0,"B.Cu","GND"],[86.515,50.955,104.93,69.37,2.0,"B.Cu","GND"],[104.93,69.37,123.98,69.37,2.0,"B.Cu","GND"],[72.545,61.114999,72.545,61.749999,0.8,"B.Cu","GND"],[123.98,77.625,121.44,80.164999,2.0,"B.Cu","GND"],[76.354999,50.955,85.245,50.955,2.0,"B.Cu","GND"],[70.005,58.575,70.005,59.209999,0.8,"B.Cu","GND"],[69.37,52.86,71.275,50.955,2.0,"B.Cu","GND"],[80.8,41.43,80.799999,40.16,0.8,"B.Cu","GND"],[70.64,59.21,70.005,59.209999,0.8,"B.Cu","GND"],[80.8,50.955,80.8,41.43,2.0,"B.Cu","GND"],[123.98,69.37,124.615,70.005,0.8,"B.Cu","GND"],[70.005,54.129999,68.1,52.225,2.0,"B.Cu","GND"],[76.354999,50.955,75.72,50.875,0.8,"B.Cu","GND"],[72.545,62.385,72.545,65.56,2.0,"B.Cu","GND"],[86.515,50.955,85.88,50.875,0.8,"B.Cu","GND"],[123.98,70.64,124.615,70.005,0.8,"B.Cu","GND"],[72.545,62.385,72.545,61.749999,0.8,"B.Cu","GND"],[71.275,50.955,71.91,50.875,0.8,"B.Cu","GND"],[63.655,74.45,58.575,74.45,2.0,"B.Cu","GND"],[72.545,65.56,63.655,74.45,2.0,"B.Cu","GND"],[68.735,52.86,69.37,52.86,2.0,"B.Cu","GND"],[72.545,61.114999,70.64,59.21,2.0,"B.Cu","GND"],[121.44,80.164999,121.44,83.975,2.0,"B.Cu","GND"],[57.305,74.45,56.035,74.45,2.0,"B.Cu","GND"],[123.98,86.515,124.615,87.15,0.8,"B.Cu","GND"],[123.98,70.64,123.98,77.625,2.0,"B.Cu","GND"],[72.545,50.955,71.91,50.875,0.8,"B.Cu","GND"],[56.035,74.45,49.05,67.465,2.0,"B.Cu","GND"],[58.575,74.45,57.94,75.164999,0.8,"B.Cu","GND"],[60.48,41.43,59.845,40.16,0.8,"B.Cu","ADJ"],[70.005,63.655,70.005,64.289999,0.8,"B.Cu","ADJ"],[63.02,56.67,63.02,56.035,0.8,"B.Cu","ADJ"],[60.48,52.86,60.48,41.43,0.8,"B.Cu","ADJ"],[63.02,56.67,70.005,63.655,0.8,"B.Cu","ADJ"],[63.02,55.4,60.48,52.86,0.8,"B.Cu","ADJ"],[63.02,55.4,63.02,56.035,0.8,"B.Cu","ADJ"],[123.98,64.289999,105.565,45.875,2.0,"B.Cu","+5V"],[105.565,45.875,86.515,45.875,2.0,"B.Cu","+5V"],[85.88,43.97,83.34,41.43,2.0,"B.Cu","+5V"],[125.25,65.56,124.615,64.925,0.8,"B.Cu","+5V"],[85.88,45.24,85.88,45.875,0.8,"B.Cu","+5V"],[85.88,45.24,85.88,43.97,2.0,"B.Cu","+5V"],[125.25,65.56,125.25,66.194999,2.0,"B.Cu","+5V"],[83.34,41.43,83.339999,40.16,0.8,"B.Cu","+5V"],[86.515,45.875,85.88,45.875,0.8,"B.Cu","+5V"],[127.79,78.895,125.885,80.8,2.0,"B.Cu","+5V"],[125.885,80.8,124.615,82.07,0.8,"B.Cu","+5V"],[123.98,64.289999,124.615,64.925,0.8,"B.Cu","+5V"],[125.25,66.194999,127.79,68.735,2.0,"B.Cu","+5V"],[127.79,68.735,127.79,78.895,2.0,"B.Cu","+5V"],[36.985,73.18,35.715,71.91,0.8,"B.Cu","VCA_1"],[47.144999,73.815,37.62,73.815,2.0,"B.Cu","VCA_1"],[37.62,73.815,36.985,73.18,2.0,"B.Cu","VCA_1"],[47.144999,73.815,47.78,74.409999,0.8,"B.Cu","VCA_1"],[47.144999,70.005,47.78,70.559999,0.8,"B.Cu","VCA_2"],[47.144999,70.005,38.89,70.005,2.0,"B.Cu","VCA_2"],[38.89,70.005,36.35,67.465,2.0,"B.Cu","VCA_2"],[36.35,67.465,35.715,66.83,0.8,"B.Cu","VCA_2"],[68.735,47.78,68.735,38.89,0.8,"F.Cu","VM"],[76.354999,36.985,101.755,36.985,2.0,"B.Cu","VM"],[123.345,58.575,124.615,59.845,0.8,"B.Cu","VM"],[62.385,41.43,62.385,44.605,2.0,"B.Cu","VM"],[68.1,49.05,68.1,48.415,2.0,"B.Cu","VM"],[68.735,38.89,68.1,38.89,1.8,"B.Cu","VM"],[66.194999,36.985,63.655,36.985,2.0,"B.Cu","VM"],[62.385,44.605,63.02,45.24,2.0,"B.Cu","VM"],[62.385,38.255,62.385,38.89,2.0,"B.Cu","VM"],[62.385,41.43,62.385,40.16,0.8,"B.Cu","VM"],[68.735,38.89,74.45,38.89,1.8,"B.Cu","VM"],[62.385,38.89,62.385,40.16,0.8,"B.Cu","VM"],[63.655,36.985,62.385,38.255,2.0,"B.Cu","VM"],[101.755,36.985,123.345,58.575,2.0,"B.Cu","VM"],[68.1,49.05,67.465,49.685,0.8,"B.Cu","VM"],[68.1,38.89,66.194999,36.985,2.0,"B.Cu","VM"],[68.1,48.415,68.735,47.78,1.8,"B.Cu","VM"],[74.45,38.89,76.354999,36.985,2.0,"B.Cu","VM"],[63.02,45.24,63.02,45.875,0.8,"B.Cu","VM"]],"vias":[[65.56,76.99,1.8],[65.56,54.129999,1.8],[68.735,38.89,1.8],[68.735,47.78,1.8]],"hoyos":[[34.0,101.0],[126.0,101.0],[126.0,34.0],[34.0,34.0]]}}}</script>
+<script type="module">
+{
+const D = JSON.parse(document.getElementById('datos').textContent);
+let THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, mergeGeometries, MECA;
+try {
+  THREE = await import('three');
+  ({OrbitControls} = await import('three/addons/controls/OrbitControls.js'));
+  ({EffectComposer} = await import('three/addons/postprocessing/EffectComposer.js'));
+  ({RenderPass} = await import('three/addons/postprocessing/RenderPass.js'));
+  ({UnrealBloomPass} = await import('three/addons/postprocessing/UnrealBloomPass.js'));
+  ({OutputPass} = await import('three/addons/postprocessing/OutputPass.js'));
+  ({mergeGeometries} = await import('three/addons/utils/BufferGeometryUtils.js'));
+} catch (e) { document.getElementById('carga').textContent = 'No se pudo cargar three.js: ' + e.message; throw e; }
+try {
+  const r = await fetch('mecanismo.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const rd = r.body.getReader(), ch = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; ch.push(value); n += value.length; document.getElementById('carga').textContent = `Cargando el mecanismo… ${(n / 1024).toFixed(0)} KB`; }
+  MECA = JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));
+} catch (e) { document.getElementById('carga').textContent = 'No se pudo cargar mecanismo.json: ' + e.message; throw e; }
+document.getElementById('carga').remove();
+
+/* ======================= LÓGICA (chip por chip) ======================= */
+const nets = {'+5V': 1, 'GND': 0};
+const ICS = [], RES = [];
+const OUTS = {'74LS02':[1,4,10,13],'74LS08':[3,6,8,11],'74LS32':[3,6,8,11],'74LS10':[12,6,8],'74LS138':[15,14,13,12,11,10,9,7],
+  '74LS153':[7,9],'74LS74':[5,6,8,9],'74LS192':[3,2,6,7,12,13],'74LS47':[13,12,11,10,9,15,14],'NE555':[3]};
+const DRIVEN = new Set(['+5V', 'GND', 'A', 'B']);
+function ohm(v) { const m = /([\d.]+)\s*(k|M)?/.exec(v || ''); if (!m) return 1e4; return parseFloat(m[1]) * (m[2] === 'k' ? 1e3 : m[2] === 'M' ? 1e6 : 1); }
+for (const [ref, p] of Object.entries(D.circ)) {
+  if (OUTS[p.value]) {
+    const ic = {ref, type: p.value, pins: p.pins, st: {}};
+    if (p.value === '74LS74') ic.st = {s1: {q: Math.random() < .5 ? 1 : 0, ck: 0}, s2: {q: Math.random() < .5 ? 1 : 0, ck: 0}};
+    if (p.value === '74LS192') ic.st = {n: 0, up: 1, dn: 1};
+    if (p.value === '74LS47' || p.value === 'NE555') ic.st = {};
+    ICS.push(ic);
+    for (const o of OUTS[p.value]) if (p.pins[o]) DRIVEN.add(p.pins[o]);
+  } else if (/^R\d/.test(ref) || /^R[A-Z]/.test(ref)) {
+    if (p.pins['1'] && p.pins['2']) RES.push([p.pins['1'], p.pins['2'], ohm(p.value)]);
+  }
+}
+const ALLNETS = new Set(); for (const p of Object.values(D.circ)) for (const n of Object.values(p.pins)) ALLNETS.add(n);
+const ext = {A: 0, B: 0, sw1: false, por: true, up: false, dnClosed: false, dip: 5, clk: 0};
+function switches() {
+  const s = [];
+  if (ext.sw1) s.push(['RST_BTN', 'GND']);
+  if (ext.por) s.push(['nRST', 'GND']);
+  for (let k = 0; k < 4; k++) if (ext.dip >> k & 1) s.push(['P' + k, '+5V']);
+  if (ext.up) s.push(['nUP', 'GND']);
+  if (ext.dnClosed) s.push(['DN', 'GND']);
+  return s;
+}
+function resolve() {
+  const dist = {}, val = {}, q = [];
+  for (const n of ALLNETS) if (DRIVEN.has(n)) { dist[n] = 0; val[n] = nets[n] ?? 1; q.push(n); }
+  const adj = {};
+  const add = (a, b, w) => { (adj[a] ||= []).push([b, w]); (adj[b] ||= []).push([a, w]); };
+  for (const [a, b, r] of RES) add(a, b, r);
+  for (const [a, b] of switches()) add(a, b, 0.01);
+  while (q.length) {
+    q.sort((x, y) => dist[x] - dist[y]);
+    const n = q.shift();
+    for (const [m, w] of adj[n] || []) {
+      if (DRIVEN.has(m)) continue;
+      const d = dist[n] + w;
+      if (dist[m] === undefined || d < dist[m]) { dist[m] = d; val[m] = val[n]; q.push(m); }
+    }
+  }
+  for (const n of ALLNETS) if (!DRIVEN.has(n)) nets[n] = val[n] ?? 1;
+}
+const g = (ic, p) => { const n = ic.pins[p]; if (n === undefined) return 1; const v = nets[n]; return v === undefined ? 1 : v; };
+const SEG47 = ['1111110','0110000','1101101','1111001','0110011','1011011','0011111','1110000','1111111','1110011','0001101','0011001','0100011','1001011','0001111','0000000'];
+function evalIC(ic, out) {
+  const set = (p, v) => { const n = ic.pins[p]; if (n !== undefined) out[n] = v ? 1 : 0; };
+  switch (ic.type) {
+    case '74LS02': for (const [y, a, b] of [[1,2,3],[4,5,6],[10,8,9],[13,11,12]]) set(y, !(g(ic,a) || g(ic,b))); break;
+    case '74LS08': for (const [a, b, y] of [[1,2,3],[4,5,6],[9,10,8],[12,13,11]]) set(y, g(ic,a) && g(ic,b)); break;
+    case '74LS32': for (const [a, b, y] of [[1,2,3],[4,5,6],[9,10,8],[12,13,11]]) set(y, g(ic,a) || g(ic,b)); break;
+    case '74LS10': for (const [a, b, c, y] of [[1,2,13,12],[3,4,5,6],[9,10,11,8]]) set(y, !(g(ic,a) && g(ic,b) && g(ic,c))); break;
+    case '74LS138': {
+      const en = g(ic,6) && !g(ic,4) && !g(ic,5), i = g(ic,1) + 2*g(ic,2) + 4*g(ic,3);
+      [15,14,13,12,11,10,9,7].forEach((p, k) => set(p, !(en && i === k))); break;
+    }
+    case '74LS153': {
+      const s = g(ic,14) + 2*g(ic,2);
+      set(7, !g(ic,1) && g(ic,[6,5,4,3][s])); set(9, !g(ic,15) && g(ic,[10,11,12,13][s])); break;
+    }
+    case '74LS74': for (const [k, clr, pre, q, qn] of [['s1',1,4,5,6],['s2',13,10,9,8]]) {
+      const s = ic.st[k], P = g(ic,pre), C = g(ic,clr);
+      if (!P && !C) { set(q,1); set(qn,1); continue; }
+      if (!P) s.q = 1; else if (!C) s.q = 0;
+      set(q, s.q); set(qn, !s.q);
+    } break;
+    case '74LS192': {
+      const s = ic.st;
+      if (g(ic,14)) s.n = 0; else if (!g(ic,11)) s.n = g(ic,15) + 2*g(ic,1) + 4*g(ic,10) + 8*g(ic,9);
+      set(3, s.n & 1); set(2, s.n >> 1 & 1); set(6, s.n >> 2 & 1); set(7, s.n >> 3 & 1);
+      set(12, !(s.n === 9 && !g(ic,5))); set(13, !(s.n === 0 && !g(ic,4))); break;
+    }
+    case '74LS47': {
+      const v = g(ic,7) + 2*g(ic,1) + 4*g(ic,2) + 8*g(ic,6);
+      let on = SEG47[v];
+      if (!g(ic,4)) on = '0000000'; else if (!g(ic,3)) on = '1111111'; else if (!g(ic,5) && v === 0) on = '0000000';
+      [13,12,11,10,9,15,14].forEach((p, k) => set(p, on[k] !== '1')); break;
+    }
+    case 'NE555': set(3, ext.clk); break;
+  }
+}
+function settle() {
+  for (let it = 0; it < 80; it++) {
+    resolve();
+    const out = {}; let ch = false;
+    for (const ic of ICS) evalIC(ic, out);
+    for (const k in out) if (nets[k] !== out[k]) { nets[k] = out[k]; ch = true; }
+    if (!ch) return;
+  }
+}
+function edges() {
+  const upd = []; let any = false;
+  for (const ic of ICS) {
+    if (ic.type === '74LS74') for (const [k, clr, d, ck, pre] of [['s1',1,2,3,4],['s2',13,12,11,10]]) {
+      const s = ic.st[k], c = g(ic,ck);
+      if (c && !s.ck && g(ic,pre) && g(ic,clr)) { const nq = g(ic,d); if (nq !== s.q) upd.push(() => { s.q = nq; }); }
+      s.ck = c;
+    }
+    if (ic.type === '74LS192') {
+      const s = ic.st, u = g(ic,5), dn = g(ic,4);
+      if (!g(ic,14) && g(ic,11)) {
+        if (u && !s.up && dn) upd.push(() => { s.n = (s.n + 1) % 10; });
+        if (dn && !s.dn && u) upd.push(() => { s.n = (s.n + 9) % 10; });
+      }
+      s.up = u; s.dn = dn;
+    }
+  }
+  for (const f of upd) { f(); any = true; }
+  return any;
+}
+function stepLogic() { settle(); for (let k = 0; k < 8; k++) { if (!edges()) break; settle(); } }
+ext.A = 0; ext.B = 0; nets.A = 0; nets.B = 0;
+stepLogic(); for (const ic of ICS) if (ic.type === '74LS74') { ic.st.s1.ck = g(ic,3); ic.st.s2.ck = g(ic,11); }
+
+const ESTADOS = {0: ['E0', 'Cerrada', 'Espera un carro'], 1: ['E1', 'Abriendo', 'El motor sube la pluma'], 3: ['E2', 'Abierta', 'Espera que el carro avance'],
+  2: ['E3', 'Pasando', 'Espera que el carro libere las dos barreras'], 6: ['E4', 'Contar', 'Un pulso al contador'], 4: ['E5', 'Cerrando', 'El motor baja la pluma']};
+const qcode = () => nets.Q2 * 4 + nets.Q1 * 2 + nets.Q0;
+
+/* ======================= ESCENA ======================= */
+const cv = document.getElementById('c');
+const R = new THREE.WebGLRenderer({canvas: cv, antialias: true});
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+const S = new THREE.Scene();
+S.background = new THREE.Color(0x1f1c18); S.fog = new THREE.Fog(0x1f1c18, 380, 820);
+const cam = new THREE.PerspectiveCamera(42, 1, 0.5, 1600);
+const ctr = new OrbitControls(cam, cv); ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.48;
+S.add(new THREE.HemisphereLight(0xfff4e6, 0x3a2e22, 0.9));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.7); sun.position.set(140, 190, 140); sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left: -200, right: 200, top: 140, bottom: -140, near: 10, far: 600});
+sun.target.position.set(110, 0, 30); S.add(sun.target);
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; S.add(sun);
+const comp = new EffectComposer(R); comp.addPass(new RenderPass(S, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 0.82); comp.addPass(bloom); comp.addPass(new OutputPass());
+
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .6, metalness: 0, ...o});
+// mesa de madera
+const wood = canvasTex(1024, 1024, (x, w, h) => {
+  x.fillStyle = '#8a6440'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(${60 + Math.random() * 40},${38 + Math.random() * 20},20,${.12 + Math.random() * .2})`; x.lineWidth = 1 + Math.random() * 3; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); for (let k = 0; k <= 8; k++) x.lineTo(k * w / 8, y + Math.sin(k + i) * 6); x.stroke(); }
+});
+wood.wrapS = wood.wrapT = THREE.RepeatWrapping; wood.repeat.set(4, 3);
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(620, 400), M(0xffffff, {map: wood, roughness: .8}));
+desk.rotation.x = -Math.PI / 2; desk.position.set(110, -0.82, 30); desk.receiveShadow = true; S.add(desk);
+
+/* ---------- protoboards ---------- */
+const BOFF = {L1: {x: 0, z: 0}, L2: {x: 0, z: 25}, L3: {x: 0, z: 50}, L4: {x: 0, z: 75}, S: {x: 0, z: 100}};
+const BN = bk => D.boards[bk].short;
+const NCOL = 63, PC = c => NCOL + 1 - c;            // columna interna -> número impreso en la protoboard
+const RIEL_OK = f => f >= 3 && f <= 61 && (f - 3) % 6 !== 5;
+const RZ = {TO: 0, TI: 1, BI: 15, BO: 16};
+function loc(h) { const x = PC(h[2]); if (h[0] === 'T') return [x, 3 + h[1]]; if (h[0] === 'B') return [x, 9 + h[1]]; return [x, RZ[h[1]]]; }
+function wp(bk, h, y = 0) { const [x, z] = loc(h); return new THREE.Vector3(BOFF[bk].x + x, y, BOFF[bk].z + z); }
+const RAILN = {TO: 'riel + izquierdo', TI: 'riel − izquierdo', BI: 'riel + derecho', BO: 'riel − derecho'};
+function hn(bk, h) { if (h[0] === 'T') return 'abcde'[h[1]] + PC(h[2]); if (h[0] === 'B') return 'fghij'[h[1]] + PC(h[2]); return `${RAILN[h[1]]} (${D.boards[bk].rails[h[1]]}) junto al ${PC(h[2])}`; }
+const pickables = [];
+function pick(o, f) { o.userData.info = f; pickables.push(o); return o; }
+
+for (const [bk, B] of Object.entries(D.boards)) {
+  const n = B.ncol, Wd = n + 1, sc = 26;
+  const tex = canvasTex(Wd * sc, 19 * sc, (x, w, h) => {
+    x.fillStyle = '#f2f0ea'; x.fillRect(0, 0, w, h);
+    const Y = z => (z + 2) * sc, X = c => c * sc;
+    x.fillStyle = '#e3e0d8'; x.fillRect(0, Y(7.6), w, .8 * sc);
+    const line = (z, col) => { x.fillStyle = col; x.fillRect(sc * .6, Y(z) - 2, w - sc * 1.2, 4); };
+    line(-0.6, '#d32f2f'); line(1.6, '#1565c0'); line(14.4, '#d32f2f'); line(16.6, '#1565c0');
+    x.fillStyle = '#2a2a2a';
+    const hole = (c, z) => x.fillRect(X(c) - sc * .2, Y(z) - sc * .2, sc * .4, sc * .4);
+    for (let c = 1; c <= n; c++) { for (let r = 0; r < 5; r++) { hole(c, 3 + r); hole(c, 9 + r); } if (RIEL_OK(c)) for (const z of [0, 1, 15, 16]) hole(c, z); }
+    x.fillStyle = '#6b6b6b'; x.font = `600 ${sc * .55}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let c = 1; c <= n; c++) if (c === 1 || c % 5 === 0) { x.fillText(c, X(c), Y(2.05)); x.fillText(c, X(c), Y(13.95)); }
+    'abcde'.split('').forEach((l, r) => x.fillText(l, X(0.35), Y(3 + r)));
+    'fghij'.split('').forEach((l, r) => x.fillText(l, X(0.35), Y(9 + r)));
+    x.fillStyle = '#9a9a9a'; x.font = `700 ${sc * .5}px sans-serif`;
+    x.fillText(B.rails.TO, X(n + .45), Y(0)); x.fillText(B.rails.TI, X(n + .45), Y(1)); x.fillText(B.rails.BI, X(n + .45), Y(15)); x.fillText(B.rails.BO, X(n + .45), Y(16));
+  });
+  const mats = [M(0xe9e6df), M(0xe9e6df), M(0xffffff, {map: tex, roughness: .7}), M(0xd8d4cc), M(0xe9e6df), M(0xe9e6df)];
+  const bd = new THREE.Mesh(new THREE.BoxGeometry(Wd, .8, 19), mats);
+  bd.position.set(BOFF[bk].x + Wd / 2, -.4, BOFF[bk].z + 7.5); bd.receiveShadow = true; S.add(bd);
+  const lbl = canvasTex(1024, 96, (x, w, h) => { x.fillStyle = '#fff'; x.font = '800 54px "Schibsted Grotesk",sans-serif'; x.textBaseline = 'middle'; x.fillText(B.name, 6, h / 2); });
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(40, 3.75), new THREE.MeshBasicMaterial({color: 0xa8a8a8, map: lbl, transparent: true, depthWrite: false}));
+  sp.rotation.x = -Math.PI / 2; sp.position.set(BOFF[bk].x + 20.5, .01, BOFF[bk].z - 3.3); S.add(sp);
+}
+
+/* ---------- piezas ---------- */
+const metal = M(0xc9ccd1, {metalness: .9, roughness: .3});
+const LEDS = [], SEGS = [], DIPT = [];
+function cyl(a, b, r, mat) {
+  const d = b.clone().sub(a), L = d.length(); if (L < 1e-3) return null;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), mat);
+  m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; S.add(m); return m;
+}
+function legs2(p1, p2, y, inset) {
+  const dir = p2.clone().sub(p1).setY(0); const L = dir.length(); dir.normalize();
+  const half = Math.min(inset, L / 2 - .15);
+  const mid = p1.clone().add(p2).multiplyScalar(.5);
+  const e1 = mid.clone().addScaledVector(dir, -half).setY(y), e2 = mid.clone().addScaledVector(dir, half).setY(y);
+  for (const [p, e] of [[p1, e1], [p2, e2]]) { const t = p.clone().setY(y); cyl(p, t, .07, metal); cyl(t, e, .07, metal); }
+  return {mid: mid.setY(y), dir, L, half};
+}
+const BANDS = ['#111', '#7a4a21', '#d32f2f', '#ef7d00', '#f5d000', '#2e7d32', '#1565c0', '#7b1fa2', '#888', '#fafafa'];
+function bandas(v) { let o = Math.round(ohm(v)); let e = 0; while (o >= 100) { o /= 10; e++; } o = Math.round(o); return [Math.floor(o / 10), o % 10, e]; }
+function ledColor(v) { v = (v || '').toLowerCase(); if (v.includes('verde')) return 0x22ff55; if (v.includes('amar')) return 0xffd21a; if (v.includes('azul')) return 0x3a7bff; if (v.includes('blanc')) return 0xffffff; return 0xff2a1a; }
+function icLabel(t1, t2, w) { return canvasTex(w * 40, 80, (x, W, H) => { x.fillStyle = '#1b1b1d'; x.fillRect(0, 0, W, H); x.fillStyle = '#d9d9d9'; x.font = '700 30px monospace'; x.textAlign = 'center'; x.fillText(t1, W / 2, 34); x.fillStyle = '#9a9a9a'; x.font = '600 22px sans-serif'; x.fillText(t2, W / 2, 64); }); }
+const NOMBRE = {'74LS02': 'NOR ×4', '74LS08': 'AND ×4', '74LS32': 'OR ×4', '74LS10': 'NAND de 3 ×3', '74LS74': '2 flip-flops D', '74LS138': 'decodificador de estado', '74LS153': 'multiplexor doble', '74LS192': 'contador BCD', '74LS47': 'decodificador del display', 'NE555': 'reloj', 'LM393': 'comparador doble de las barreras'};
+const SENS = {};   // LEDs IR y fototransistores: sus patas en P5, cableadas a la maqueta
+
+for (const [bk, B] of Object.entries(D.boards)) for (const p of B.parts) {
+  const L = Object.entries(p.legs).map(([pin, h]) => ({pin, h, v: wp(bk, h)}));
+  const info = () => `<b>${p.ref}</b> · ${p.value}${NOMBRE[p.value] ? ' · ' + NOMBRE[p.value] : ''}<br>${BN(bk)}, patas en ${L.map(l => hn(bk, l.h)).slice(0, 4).join(', ')}${L.length > 4 ? '…' : ''}`;
+  if (p.kind === 'ledir' || p.kind === 'photo') { SENS[p.ref] = {bk, legs: p.legs, nets: p.nets}; continue; }
+  if (p.kind === 'trim') {
+    const xs = L.map(l => l.v.x), zs = L.map(l => l.v.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    for (const l of L) cyl(l.v, l.v.clone().setY(.5), .07, metal);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(Math.max(2.2, Math.max(...xs) - Math.min(...xs) + 1), 1.6, Math.max(2.2, Math.max(...zs) - Math.min(...zs) + 1)), M(0x1d5fbf, {roughness: .45}));
+    body.position.set(cx, 1.1, cz); body.castShadow = true; S.add(pick(body, () => info() + '<br>Trimpot de 10 kΩ (dice 103): fija el umbral del comparador.'));
+    const kn = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .3, 14), M(0xd4ad4a, {metalness: .8, roughness: .3})); kn.position.set(cx, 2.05, cz); S.add(kn);
+    continue;
+  }
+  if (p.kind === 'ic' || p.kind === 'dipsw') {
+    const xs = L.map(l => l.v.x), x0 = Math.min(...xs), x1 = Math.max(...xs), zc = BOFF[bk].z + 8, w = x1 - x0 + .9;
+    const col = p.kind === 'ic' ? 0x1b1b1d : 0xc62828;
+    const top = p.kind === 'ic' ? M(0xffffff, {map: icLabel(p.value, p.ref, Math.round(w)), roughness: .55}) : M(col);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, .75, 2.3), [M(col), M(col), top, M(col), M(col), M(col)]);
+    body.position.set((x0 + x1) / 2, .85, zc); body.castShadow = true; S.add(pick(body, info));
+    for (const l of L) { const zz = l.v.z < zc ? l.v.z + .35 : l.v.z - .35; const pn = new THREE.Mesh(new THREE.BoxGeometry(.28, .85, .5), metal); pn.position.set(l.v.x, .42, zz); S.add(pn); }
+    if (p.kind === 'ic') { const p1 = L.find(l => l.pin === '1'), izq = !p1 || p1.v.x < (x0 + x1) / 2; const nt = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .05, 16, 1, false, 0, Math.PI), M(0x050505)); nt.rotation.y = izq ? -Math.PI / 2 : Math.PI / 2; nt.position.set(izq ? x0 - .45 + .01 : x1 + .45 - .01, 1.23, zc); S.add(nt); }
+    else for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.BoxGeometry(.45, .25, .55), M(0xfafafa)); t.position.set(x0 + k * (x1 - x0) / 3, 1.3, zc); S.add(t); DIPT.push({m: t, bit: k, zc}); }
+  } else if (p.kind === 'res') {
+    const g2 = legs2(L[0].v, L[1].v, .75, 1.2);
+    const len = Math.max(.6, g2.half * 2);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, len, 14), M(0xd9c59a));
+    body.position.copy(g2.mid); body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), g2.dir); body.castShadow = true; S.add(pick(body, info));
+    bandas(p.value).forEach((d, k) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.315, .315, .12, 14), M(BANDS[d])); b.position.copy(g2.mid).addScaledVector(g2.dir, (-.32 + k * .22) * len); b.quaternion.copy(body.quaternion); S.add(b); });
+    const gold = new THREE.Mesh(new THREE.CylinderGeometry(.315, .315, .1, 14), M(0xc8a040, {metalness: .7})); gold.position.copy(g2.mid).addScaledVector(g2.dir, .36 * len); gold.quaternion.copy(body.quaternion); S.add(gold);
+  } else if (p.kind === 'led') {
+    const a = p.legs.A, k = p.legs.K, pa = wp(bk, a), pk = wp(bk, k);
+    const mid = pa.clone().add(pk).multiplyScalar(.5).setY(1.5);
+    cyl(pa, mid.clone().add(new THREE.Vector3(pa.x > pk.x ? .15 : -.15, -.5, pa.z > pk.z ? .15 : -.15)), .06, metal);
+    cyl(pk, mid.clone().add(new THREE.Vector3(pk.x > pa.x ? .15 : -.15, -.5, pk.z > pa.z ? .15 : -.15)), .06, metal);
+    const c = ledColor(p.value);
+    const mat = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: 0, transparent: true, opacity: .82, roughness: .2});
+    const dome = new THREE.Mesh(new THREE.CapsuleGeometry(.42, .55, 6, 14), mat); dome.position.copy(mid).setY(1.45); dome.castShadow = true; S.add(pick(dome, info));
+    LEDS.push({mat, nA: p.nets.A, nK: p.nets.K});
+  } else if (p.kind === 'ccap') {
+    const g2 = legs2(L[0].v, L[1].v, .9, .35);
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .25, 18), M(0xd28a3c)); d.position.copy(g2.mid).setY(1.25); d.rotation.set(Math.PI / 2, 0, Math.atan2(g2.dir.x, g2.dir.z) + Math.PI / 2); d.castShadow = true; S.add(pick(d, info));
+  } else if (p.kind === 'ecap') {
+    const g2 = legs2(L[0].v, L[1].v, .4, .3);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 1.5, 20), M(0x1d2a5c, {roughness: .35})); c.position.copy(g2.mid).setY(1.15); c.castShadow = true; S.add(pick(c, info));
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(.61, .61, 1.5, 20, 1, true, 0, .7), M(0xb9c0d0)); st.position.copy(c.position); S.add(st);
+  } else if (p.kind === 'button') {
+    const mid = L[0].v.clone().add(L[1].v).multiplyScalar(.5);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2, .7, 2), M(0x202020)); b.position.copy(mid).setY(.45); b.castShadow = true; S.add(b);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .5, 18), M(0x8a1c1c)); cap.position.copy(mid).setY(1.0); S.add(pick(cap, () => '<b>SW1</b> · botón de reset. Tócalo aquí o usa el botón del panel.'));
+    cap.userData.reset = true;
+    for (const l of L) cyl(l.v, l.v.clone().setY(.3), .07, metal);
+  } else if (p.kind === 'display') {
+    const xs = L.map(l => l.v.x), zs = L.map(l => l.v.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 1.4, 1.3, z1 - z0 + 1.4), M(0x2a2a2a, {roughness: .4}));
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; body.position.set(cx, .95, cz); body.castShadow = true; S.add(pick(body, info));
+    const face = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 1.2, .02, z1 - z0 + 1.2), M(0x111111, {roughness: .2})); face.position.set(cx, 1.61, cz); S.add(face);
+    const sx = 1.25, sz = 1.85;
+    const lay = {a: [0, -2 * sz / 2 * 1, 1], b: [sx, -sz / 2, 0], c: [sx, sz / 2, 0], d: [0, sz, 1], e: [-sx, sz / 2, 0], f: [-sx, -sz / 2, 0], g: [0, 0, 1]};
+    for (const [s, [u, v, hz]] of Object.entries(lay)) {
+      const mat = new THREE.MeshStandardMaterial({color: 0x3a1010, emissive: 0xff2200, emissiveIntensity: 0});
+      const m = new THREE.Mesh(new THREE.BoxGeometry(hz ? 2.0 : .32, .06, hz ? .32 : 1.6), mat); m.position.set(cx + u, 1.64, cz + v); S.add(m);
+      SEGS.push({mat, net: 'DSP_' + s.toUpperCase()});
+    }
+  }
+}
+
+
+/* ======================= T1 y T2 (desde KiCad) ======================= */
+const MM = 1 / 2.54, DESK = -0.82, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const FR1 = M(0xc79a5a, {roughness: .75}), TIN = M(0xd9dde2, {metalness: .9, roughness: .25}), BRASS = M(0xc9a640, {metalness: .85, roughness: .3}), ALU = M(0xc4c8ce, {metalness: .7, roughness: .35});
+const TRACKS = [], FPS = {}, PCBG = {};
+function cylP(a, b, r, mat, par) {
+  const d = b.clone().sub(a), L = d.length(); if (L < 1e-4) return null;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), mat);
+  m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); m.castShadow = true; par.add(m); return m;
+}
+function bx(w, h, d, mat, x, y, z, par) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; }
+function cy(r, h, mat, x, y, z, par, seg = 18) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; }
+const TXT = (t, bg, fg, w = 256, h = 64, px = 34) => canvasTex(w, h, (x, W, H) => { x.fillStyle = bg; x.fillRect(0, 0, W, H); x.fillStyle = fg; x.font = `700 ${px}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, H / 2); });
+function legsTo(f, fg, pads, y, ex) { for (const [k, p] of pads.entries()) { const a = V3(p.l[0], -1.6, p.l[1]); const b = V3(p.l[0], y, p.l[1]); cylP(a, b, .3, TIN, fg); if (ex) cylP(b, ex[k], .3, TIN, fg); } }
+const PIEZA = {
+  R: 'resistencia', C: 'capacitor', D: 'diodo 1N4007', Q: 'transistor', U: 'circuito', J: 'conector', RV: 'trimpot', BR: 'puente rectificador', JP: 'puente de alambre'};
+function parte(f, fg, Z) {
+  const fp = f.fp, P = f.pads, l = n => P.find(p => p.n === n)?.l || [0, 0];
+  const c = f.caja || [-1, -1, 1, 1];
+  if (fp.startsWith('R_Axial') && f.ref.startsWith('JP')) {
+    const a = l('1'), b = l('2'); const pts = [V3(a[0], -1.6, a[1]), V3(a[0], .9, a[1]), V3(b[0], .9, b[1]), V3(b[0], -1.6, b[1])];
+    for (let i = 0; i < 3; i++) cylP(pts[i], pts[i + 1], .35, TIN, fg); return null;
+  }
+  if (fp.startsWith('R_Axial') || fp.startsWith('D_DO-41')) {
+    const a = l('1'), b = l('2'), dio = fp.startsWith('D_'), len = dio ? 5.2 : 6.3, r = dio ? 1.35 : 1.25, y = r + .4;
+    const mx = (a[0] + b[0]) / 2;
+    legsTo(f, fg, [P[0], P[1]], y, [V3(mx - len / 2, y, 0), V3(mx + len / 2, y, 0)]);
+    const body = cy(r, len, dio ? M(0x1a1a1a, {roughness: .4}) : M(0xd9c59a), mx, y, 0, fg); body.rotation.z = Math.PI / 2;
+    if (dio) { const bnd = cy(r + .03, .9, M(0xd0d0d0), a[0] < b[0] ? mx - len / 2 + .8 : mx + len / 2 - .8, y, 0, fg); bnd.rotation.z = Math.PI / 2; }
+    else bandas(f.val).concat([-1]).forEach((d, k) => { const bb = cy(r + .03, .55, d < 0 ? M(0xc8a040, {metalness: .7}) : M(BANDS[d]), mx - 2.1 + k * (k === 3 ? 1.4 : 1.1), y, 0, fg); bb.rotation.z = Math.PI / 2; });
+    return body;
+  }
+  if (fp.startsWith('C_Disc')) {
+    const a = l('1'), b = l('2'), mx = (a[0] + b[0]) / 2;
+    legsTo(f, fg, [P[0], P[1]], 2.2, [V3(mx - 1, 3.2, 0), V3(mx + 1, 3.2, 0)]);
+    const d = cy(2.5, 2.4, M(0xd9892f, {roughness: .5}), mx, 4.4, 0, fg, 24); d.rotation.x = Math.PI / 2; return d;
+  }
+  if (fp.startsWith('CP_Radial')) {
+    const D = parseFloat(/_D([\d.]+)mm/.exec(fp)[1]), a = l('1'), b = l('2'), mx = (a[0] + b[0]) / 2, H = D >= 10 ? 26 : 11.5;
+    legsTo(f, fg, [P[0], P[1]], .6);
+    const body = cy(D / 2, H, M(0x14204a, {roughness: .4}), mx, .6 + H / 2, 0, fg, 28);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(D / 2 + .03, D / 2 + .03, H * .96, 28, 1, true, -.5, 1), M(0xbfc6d6)); st.position.set(mx, .6 + H / 2, 0); st.rotation.y = b[0] > a[0] ? 0 : Math.PI; fg.add(st);
+    cy(D / 2 - .2, .1, M(0xb8bcc2, {metalness: .8}), mx, .6 + H + .05, 0, fg, 28); return body;
+  }
+  if (fp.startsWith('TO-220')) {
+    const y0 = Math.min(Z(c[1]), Z(c[3])), y1 = Math.max(Z(c[1]), Z(c[3])), tabOut = Z(c[1]) < Z(c[3]) ? -1 : 1;
+    const tz = tabOut < 0 ? y0 + .65 : y1 - .65, pz = tabOut < 0 ? (y0 + 1.3 + y1) / 2 : (y0 + y1 - 1.3) / 2, pw = y1 - y0 - 1.3;
+    legsTo(f, fg, P, 3);
+    const plast = bx(10, 9.2, pw, M(0x1b1b1d, {roughness: .5}), 2.54, 3 + 4.6, pz, fg);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.4), new THREE.MeshBasicMaterial({map: TXT(f.val, '#1b1b1d', '#d0d0d0'), color: 0xa8a8a8})); lab.position.set(2.54, 8, pz - tabOut * (pw / 2 + .02)); lab.rotation.y = tabOut > 0 ? Math.PI : 0; fg.add(lab);
+    bx(10, 15.5, 1.3, M(0xb9bec4, {metalness: .85, roughness: .3}), 2.54, 3 + 7.75, tz, fg);
+    const hole = cy(1.8, 1.4, M(0x0b0b0b), 2.54, 3 + 12.6, tz, fg); hole.rotation.x = Math.PI / 2;
+    if (f.ref === 'U1' || f.ref === 'U2') if (FPS.__pcb === 'T1') {
+      const zz = tz + tabOut * 2.15; bx(22, 25, 3, ALU, 2.54, 3 + 12.5, zz, fg);
+      for (let k = 0; k < 6; k++) bx(1.2, 25, 11, ALU, 2.54 - 10 + k * 4, 3 + 12.5, zz + tabOut * 7, fg);
+    }
+    return plast;
+  }
+  if (fp.startsWith('TO-92')) {
+    const xs = P.map(p => p.l[0]), mx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    legsTo(f, fg, P, 3);
+    const flat = Z(c[3]) > Z(c[1]) ? 1 : -1;
+    const g2 = new THREE.CylinderGeometry(2.4, 2.4, 4.6, 24, 1, false, 0, Math.PI); const m = new THREE.Mesh(g2, M(0x1b1b1d, {roughness: .5}));
+    m.position.set(mx, 3 + 2.3, 0); m.rotation.y = flat > 0 ? Math.PI / 2 : -Math.PI / 2; m.castShadow = true; fg.add(m); return m;
+  }
+  if (fp.startsWith('DIP')) {
+    const n = P.length, rows = n / 2, len = rows * 2.54;
+    const ys = P.map(p => p.l[1]), ymn = Math.min(...ys), ymx = Math.max(...ys), my = (ymn + ymx) / 2;
+    for (const x of [0, 7.62]) bx(2.5, 8.5, len, M(0x161616), x, -1.6 - 4.25, my, fg);
+    for (const p of P) cylP(V3(p.l[0], 0, p.l[1]), V3(p.l[0], 1.4, p.l[1]), .32, BRASS, fg);
+    const top = M(0xffffff, {map: icLabel(f.val, f.ref, 6), roughness: .55});
+    const body = bx(6.35, 3.3, len, [M(0x1b1b1d), M(0x1b1b1d), M(0x1b1b1d), top, M(0x1b1b1d), M(0x1b1b1d)], 3.81, -1.6 - 8.5 - 1.2 - 1.65, my, fg);
+    body.material[3].map.center.set(.5, .5); body.material[3].map.rotation = Math.PI / 2;
+    for (const p of P) bx(.5, 1.4, .3, TIN, p.l[0] + (p.l[0] < 1 ? .9 : -.9), -1.6 - 8.5 - .7, p.l[1], fg);
+    return body;
+  }
+  if (fp.startsWith('TerminalBlock')) {
+    const z0 = Math.min(Z(c[1]), Z(c[3])), z1 = Math.max(Z(c[1]), Z(c[3])), face = Z(4.6);
+    legsTo(f, fg, P, .2);
+    const body = bx(c[2] - c[0], 10, z1 - z0, M(0x1e63c8, {roughness: .55}), (c[0] + c[2]) / 2, 5, (z0 + z1) / 2, fg);
+    for (const p of P) {
+      const s = cy(1.6, .6, M(0xc9ccd1, {metalness: .9, roughness: .3}), p.l[0], 10.2, Z(-1), fg);
+      bx(.5, .2, 2.6, M(0x333333), p.l[0], 10.55, Z(-1), fg);
+      bx(3.4, 3.4, .4, M(0x0a0a0a), p.l[0], 4.2, face + Math.sign(face) * .05, fg);
+    }
+    return body;
+  }
+  if (fp.startsWith('Potentiometer')) {
+    const w = c[2] - c[0], d = c[3] - c[1], z0 = Math.min(Z(c[1]), Z(c[3])), z1 = Math.max(Z(c[1]), Z(c[3]));
+    legsTo(f, fg, P, .2); const h = Math.min(w, d) < 6 ? 9.5 : 4.8;
+    const body = bx(w, h, z1 - z0, M(0x1d5fbf, {roughness: .45}), (c[0] + c[2]) / 2, h / 2 + .3, (z0 + z1) / 2, fg);
+    cy(1.3, .8, BRASS, (c[0] + c[2]) / 2, h + .7, (z0 + z1) / 2, fg); bx(.4, .2, 2.4, M(0x6b5520), (c[0] + c[2]) / 2, h + 1.15, (z0 + z1) / 2, fg);
+    return body;
+  }
+  if (fp.startsWith('Diode_Bridge')) {
+    const z0 = Math.min(Z(c[1]), Z(c[3])), z1 = Math.max(Z(c[1]), Z(c[3]));
+    legsTo(f, fg, P, 1);
+    const body = bx(c[2] - c[0], 10, z1 - z0, M(0x2a2a2a, {roughness: .5}), (c[0] + c[2]) / 2, 6, (z0 + z1) / 2, fg);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(c[2] - c[0] - 1, 4), new THREE.MeshBasicMaterial({map: TXT('~  +  −  ~', '#2a2a2a', '#d0d0d0'), color: 0xa8a8a8}));
+    lab.position.set((c[0] + c[2]) / 2, 8, z1 + .03); fg.add(lab); return body;
+  }
+  if (fp.startsWith('PinHeader')) {
+    const ys = P.map(p => p.l[1]), my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const body = bx(2.5, 2.5, P.length * 2.54, M(0x161616), 0, 1.25, my, fg);
+    for (const p of P) cylP(V3(p.l[0], -3, p.l[1]), V3(p.l[0], 8.5, p.l[1]), .32, M(0xe0b84a, {metalness: .9, roughness: .25}), fg);
+    return body;
+  }
+  return null;
+}
+function buildPCB(key, P, ox, oz, titulo) {
+  const [x0, y0, x1, y1] = P.borde, W = x1 - x0, H = y1 - y0;
+  const outer = new THREE.Group(); outer.position.set(ox + W * MM / 2, DESK + 16.6 * MM, oz + H * MM / 2); S.add(outer);
+  const g = new THREE.Group(); g.scale.setScalar(MM); g.position.set(-(x0 + W / 2) * MM, 0, -(y0 + H / 2) * MM); outer.add(g);
+  PCBG[key] = {outer, g, flip: 0, goal: 0, ox, oz, W, H};
+  FPS.__pcb = key;
+  const pb = bx(W, 1.6, H, FR1, x0 + W / 2, -.8, y0 + H / 2, g); pb.receiveShadow = true;
+  pick(pb, () => `<b>${titulo}</b> · placa fresada de una cara: piezas arriba, pistas de cobre abajo.`);
+  const ttl = new THREE.Mesh(new THREE.PlaneGeometry(W * .6, 7), new THREE.MeshBasicMaterial({map: TXT(titulo, '#c79a5a', '#3b2a10', 512, 64, 40), color: 0xbbbbbb}));
+  ttl.rotation.x = -Math.PI / 2; ttl.position.set(x0 + W * .32, .02, y0 + 4); g.add(ttl);
+  const byNet = {};
+  const fil = [];
+  for (const [ax, ay, bx2, by, w, lay, net] of P.segs) {
+    if (lay === 'F.Cu') { const y = 1.1; for (const [p, q] of [[V3(ax, -1.6, ay), V3(ax, y, ay)], [V3(ax, y, ay), V3(bx2, y, by)], [V3(bx2, y, by), V3(bx2, -1.6, by)]]) cylP(p, q, .32, TIN, g); continue; }
+    const L = Math.hypot(bx2 - ax, by - ay), geo = new THREE.BoxGeometry(L || .01, .07, w);
+    geo.rotateY(-Math.atan2(by - ay, bx2 - ax)); geo.translate((ax + bx2) / 2, -1.64, (ay + by) / 2);
+    const arr = byNet[net] ||= []; arr.push(geo);
+    for (const [px, py] of [[ax, ay], [bx2, by]]) { const c = new THREE.CylinderGeometry(w / 2, w / 2, .07, 12); c.translate(px, -1.64, py); arr.push(c); }
+  }
+  for (const f of P.fps) for (const p of f.pads) {
+    const c = new THREE.CylinderGeometry(p.d / 2, p.d / 2, .08, 16); c.translate(p.p[0], -1.65, p.p[1]); (byNet[p.net] ||= []).push(c); fil.push([p.p[0], p.p[1], p.d]);
+  }
+  for (const [vx, vy, vd] of P.vias) { const c = new THREE.CylinderGeometry(vd / 2, vd / 2, .08, 12); c.translate(vx, -1.65, vy); (byNet[''] ||= []).push(c); }
+  for (const [net, geos] of Object.entries(byNet)) {
+    const mat = new THREE.MeshStandardMaterial({color: 0xc8743c, metalness: .85, roughness: .32, emissive: 0xff7a2a, emissiveIntensity: 0});
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); g.add(m); TRACKS.push({pcb: key, net, mat, k: Math.random() * 6});
+    pick(m, () => `Pista de cobre <b>${net || '—'}</b> · ${titulo}`);
+  }
+  const fm = new THREE.InstancedMesh(new THREE.ConeGeometry(.75, 1.3, 12).rotateX(Math.PI).translate(0, -2.3, 0), TIN, fil.length);
+  fil.forEach(([x, y, d], i) => fm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, y).multiply(new THREE.Matrix4().makeScale(d / 1.8, 1, d / 1.8)))); g.add(fm);
+  for (const [hx, hy] of P.hoyos) { const s = cy(2.75, 15, BRASS, hx, -1.6 - 7.5, hy, g, 6); cy(2.8, 1.8, M(0xb9bdc3, {metalness: .85, roughness: .3}), hx, .9, hy, g); }
+  for (const f of P.fps) {
+    const fg = new THREE.Group(); fg.position.set(f.X, 0, f.Y); fg.rotation.y = f.R * Math.PI / 180; g.add(fg);
+    const Z = ly => f.refl ? -ly : ly;
+    const body = parte(f, fg, Z);
+    if (body) pick(body, () => `<b>${f.ref}</b> · ${f.val} · ${titulo}<br>${f.fp.replace(/_/g, ' ')}`);
+    FPS[key + ':' + f.ref] = {f, fg, Z};
+  }
+}
+function padW(key, ref, n, mode = 'top') {
+  const o = FPS[key + ':' + ref], p = o.f.pads.find(q => q.n === n); S.updateMatrixWorld(true);
+  if (mode === 'tb') return o.fg.localToWorld(V3(p.l[0], 4.2, o.Z(4.6) * 1.25));
+  if (mode === 'pin') return o.fg.localToWorld(V3(p.l[0], 8.5, p.l[1]));
+  return o.fg.localToWorld(V3(p.l[0], 2, p.l[1]));
+}
+const padNet = (key, ref, net) => FPS[key + ':' + ref].f.pads.find(p => p.net === net).n;
+
+/* ======================= TRANSFORMADOR ======================= */
+const TRAFO = V3(-78, DESK, 16);
+{
+  const g = new THREE.Group(); g.position.copy(TRAFO); g.scale.setScalar(MM); S.add(g);
+  const lam = canvasTex(64, 256, (x, w, h) => { for (let i = 0; i < 64; i++) { x.fillStyle = i % 2 ? '#5d6166' : '#6e7379'; x.fillRect(0, i * 4, w, 4); } });
+  const core = bx(66, 56, 44, M(0xffffff, {map: lam, metalness: .6, roughness: .45}), 0, 28 + 3, 0, g);
+  pick(core, () => '<b>Transformador</b> · baja 127 VCA a 12 VCA. Entra por la bornera J1 de la T1.');
+  bx(30, 44, 54, M(0xe9c93a, {roughness: .6}), 0, 28 + 3, 0, g);
+  for (const s of [-1, 1]) bx(86, 3, 20, M(0x8a8f96, {metalness: .7}), 0, 1.5, s * 15, g);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(28, 10), new THREE.MeshBasicMaterial({map: TXT('12 VCA', '#e9c93a', '#3a2a00'), color: 0xbbbbbb})); lab.position.set(0, 40, 27.1); g.add(lab);
+}
+const TRAFO_SEC = [V3(TRAFO.x + 6 * MM * 1, TRAFO.y + 60 * MM, TRAFO.z + 10 * MM), V3(TRAFO.x + 6 * MM, TRAFO.y + 60 * MM, TRAFO.z - 10 * MM)];
+cylP(V3(TRAFO.x - 34 * MM, TRAFO.y + 30 * MM, TRAFO.z), V3(TRAFO.x - 70, TRAFO.y + .3, TRAFO.z - 10), .25, M(0x111111), S);
+
+/* ======================= PLACAS ======================= */
+buildPCB('T1', D.pcb.T1, -52, 2, 'T1 · fuente');
+
+/* ======================= MÓDULO L298N (puente H comprado) ======================= */
+// visto desde arriba: tira de pines a la izquierda (x−), disipador al centro, tornillos a la derecha (x+)
+const LX = 84, LZ = 42, LY = DESK + 1.2, L298 = {pin: {}, tb: {}};
+{
+  const g = new THREE.Group(); g.position.set(LX, LY, LZ); S.add(g);
+  const info = t => () => `<b>Módulo L298N</b> · ${t}`;
+  const pcb = bx(17, .6, 17, M(0xb3261e, {roughness: .55}), 0, 0, 0, g); pick(pcb, info('puente H doble. IN1 ← /BAJA (P3) e IN2 ← /SUBE (P3); MOTORA va al motor. Lo alimenta la T1 por VMS, GND y 5V.'));
+  for (const [x, z] of [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6], [7.6, 7.6]]) cy(.5, 1.2, BRASS, x, -.8, z, g, 8);
+  const ttl = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.2), new THREE.MeshBasicMaterial({map: TXT('L298N', '#b3261e', '#ffffff', 256, 70, 46), color: 0xcccccc}));
+  ttl.rotation.x = -Math.PI / 2; ttl.position.set(-1, .31, 7.2); g.add(ttl);
+  // disipador con aletas y el chip
+  const hs = bx(6, 1, 11, M(0x111111, {roughness: .4, metalness: .5}), -.5, 1, -1, g); pick(hs, info('disipador del chip L298 (dos puentes H completos).'));
+  for (let k = 0; k < 7; k++) bx(.35, 8, 11, M(0x161616, {roughness: .4, metalness: .5}), -3.2 + k * .9, 5, -1, g);
+  bx(5, 3.6, .9, M(0x1b1b1d), -.5, 2.2, 5.2, g);
+  // regulador 78M05, jumper verde y capacitores
+  bx(2.2, 1, 1.6, M(0x1b1b1d), 3.4, .8, 6.2, g);
+  bx(.9, 1.1, 1.6, M(0x2e9e4f), 3.6, .9, 3.8, g);
+  for (const [x, z] of [[-5.2, 5.6], [5.4, -6.8]]) { const c = cy(1.1, 3, M(0x14204a, {roughness: .4}), x, 1.8, z, g, 18); pick(c, info('capacitor de filtro.')); }
+  // tira de pines (amarilla en el módulo del equipo)
+  const PINS = ['ENA', 'IN1', 'IN2', 'IN3', 'IN4', 'ENB', 'GND', '+5V'];
+  bx(1.1, 1, PINS.length * 1, M(0xe8c22a), -7.2, .8, -1, g);
+  PINS.forEach((n, k) => {
+    const z = -4.5 + k; const p = cy(.13, 2.4, M(0xe0b84a, {metalness: .9, roughness: .25}), -7.2, 1.6, z, g, 6);
+    pick(p, info(`pin ${n}` + (n === 'IN1' ? ' ← /BAJA de P3' : n === 'IN2' ? ' ← /SUBE de P3' : n === 'ENA' ? ' · puenteado a +5V: el lado A siempre habilitado' : '')));
+    L298.pin[n] = V3(LX - 7.2, LY + 2.8, LZ + z);
+  });
+  // borneras: MOTORA (2), alimentación (VMS, GND, 5V) y MOTORB (2)
+  const TB = [['MOTORA', [['OUT1', -6.6], ['OUT2', -5]]], ['POT', [['VMS', -1.6], ['GND', 0], ['5V', 1.6]]], ['MOTORB', [['OUT3', 5], ['OUT4', 6.6]]]];
+  for (const [nm, pins] of TB) {
+    const zs = pins.map(p => p[1]), z0 = Math.min(...zs) - .8, z1 = Math.max(...zs) + .8;
+    const b = bx(3, 3, z1 - z0, M(0x1e63c8, {roughness: .55}), 6.8, 1.8, (z0 + z1) / 2, g);
+    pick(b, info(nm === 'POT' ? 'bornera de alimentación: VMS (motor, de la T1), GND y 5V.' : nm === 'MOTORA' ? 'bornera MOTORA: va al motorreductor TT.' : 'MOTORB: no se usa.'));
+    for (const [pn, z] of pins) { cy(.55, .3, M(0xc9ccd1, {metalness: .9, roughness: .3}), 6.8, 3.4, z, g, 12); L298.tb[pn] = V3(LX + 8.4, LY + 1.6, LZ + z); }
+  }
+}
+// puente ENA–+5V sobre la tira
+const ENAJ = [L298.pin.ENA, L298.pin['+5V']];
+
+/* ======================= CEMENTERIO DE PCBs (las que no llegaron) ======================= */
+const FLAMES = [];
+{
+  const TUMBAS = [['T2', 'Sensores y potencia', '“Se calentó de más por nosotros.”', 'fugas en el puente H y TIP calientes', 't2'],
+    ['T3a', 'Lógica · estados', '“Se nos fue en humo… literalmente.”', 'se quemó al soldarla y se rompieron pistas; quedó como scrap', 't3a'],
+    ['T3b', 'Lógica · contador', '“Contaba con nosotros…”', 'no se terminó a tiempo', 't3b']];
+  const GZ = -34, loader = new THREE.TextureLoader();
+  const snowM = M(0xf2f5f6, {roughness: .9}), stoneM = M(0x8d9693, {roughness: .85});
+  const lbl = canvasTex(512, 96, (x, W, H) => { x.fillStyle = '#fff'; x.font = '800 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Cementerio de PCBs', W / 2, H / 2); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(40, 7.5), new THREE.MeshBasicMaterial({map: lbl, transparent: true, color: 0x9a9a9a, depthWrite: false}));
+  sg.rotation.x = -Math.PI / 2; sg.position.set(32, DESK + .02, GZ - 9); S.add(sg);
+  TUMBAS.forEach(([nm, de, ep, causa, img], i) => {
+    const g = new THREE.Group(); g.position.set(10 + i * 22, DESK, GZ); g.rotation.y = (i - 1) * -.08; g.scale.setScalar(1.25); S.add(g);
+    const info = () => `<b>Q.E.P.D. ${nm}</b> · ${de}<br>${ep}<br>Causa: ${causa}. Por eso todo quedó en protoboard menos la T1.`;
+    // lápida con remate redondo
+    const face = canvasTex(320, 400, (x, W, H) => {
+      x.fillStyle = '#8d9693'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#2a3330'; x.textAlign = 'center';
+      x.font = '700 46px Georgia, serif'; x.fillText('Q.E.P.D.', W / 2, 92);
+      x.font = '900 72px sans-serif'; x.fillText(nm, W / 2, 176);
+      x.font = '700 24px sans-serif'; x.fillText(de, W / 2, 216); x.fillText('nov – dic 2026', W / 2, 246);
+      x.font = 'italic 600 21px Georgia, serif';
+      const words = ep.split(' '); let line = '', y = 296;
+      for (const w of words) { if (x.measureText(line + w).width > 270) { x.fillText(line, W / 2, y); line = ''; y += 28; } line += w + ' '; }
+      x.fillText(line, W / 2, y);
+    });
+    const body = bx(12, 13, 2.4, [stoneM, stoneM, stoneM, stoneM, M(0xffffff, {map: face, roughness: .85}), stoneM], 0, 6.5, 0, g);
+    pick(body, info);
+    const cap = cy(6, 2.4, stoneM, 0, 13, 0, g, 32); cap.rotation.x = Math.PI / 2; cap.scale.set(1, 1, 1);
+    const capCut = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 2.4, 32, 1, false, Math.PI / 2, Math.PI), stoneM); capCut.rotation.x = Math.PI / 2; capCut.position.set(0, 13, 0); g.add(capCut); g.remove(cap);
+    const snowCap = new THREE.Mesh(new THREE.CylinderGeometry(6.15, 6.15, 2.6, 32, 1, false, Math.PI - Math.PI / 2.6, Math.PI / 1.3), snowM); snowCap.rotation.x = Math.PI / 2; snowCap.position.set(0, 13.15, 0); g.add(snowCap);
+    pick(capCut, info);
+    // montículo de nieve y la PCB difunta encima
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), snowM);
+    mound.scale.set(7, 1.6, 9); mound.position.set(0, 0, 9.5); mound.receiveShadow = true; g.add(mound);
+    const tex = loader.load(`tumbas/${img}.jpg`); tex.colorSpace = THREE.SRGBColorSpace;
+    const pcb = bx(7.5, .3, 10, [FR1, FR1, M(0xffffff, {map: tex, roughness: .6}), FR1, FR1, FR1], 0, 1.75, 9.5, g);
+    pcb.rotation.x = -.12; pcb.rotation.y = (i - 1) * .25; pick(pcb, () => `<b>${nm}</b> (foto real) · ${de}. Descansa en paz.`);
+    // veladoras
+    for (const sx of [-4.8, 4.8]) {
+      cy(.55, 1.8, M(0xfbf7ee), sx, .9, 3.2, g, 12);
+      const fm = new THREE.MeshStandardMaterial({color: 0xffd27a, emissive: 0xffa520, emissiveIntensity: 3});
+      const f = new THREE.Mesh(new THREE.SphereGeometry(.32, 10, 8), fm); f.scale.set(1, 1.7, 1); f.position.set(sx, 2.15, 3.2); g.add(f);
+      FLAMES.push({m: f, mat: fm, k: Math.random() * 6});
+    }
+  });
+}
+
+/* ======================= MAQUETA Y MECANISMO REAL ======================= */
+const O4X = 175, ZM = 22, BT = DESK + 6 * MM;
+const ROAD0 = O4X + 55 * MM, ROAD1 = O4X + 305 * MM, LANE = O4X + 180 * MM;
+{
+  const base = bx((480) * MM, 6 * MM, 200, M(0xb88b5a, {roughness: .85}), O4X + 90 * MM, DESK + 3 * MM, ZM, S); base.receiveShadow = true;
+  const road = bx(ROAD1 - ROAD0, .12, 200, M(0x3a3c40, {roughness: .95}), (ROAD0 + ROAD1) / 2, BT + .06, ZM, S); road.receiveShadow = true;
+  for (let z = -90; z < 90; z += 10) if (Math.abs(Math.abs(z) - 70) > 9) bx(.6, .02, 5, M(0xf2f2f2), LANE, BT + .13, ZM + z, S);
+  for (const [t, z] of [['AFUERA', ZM + 70], ['ADENTRO', ZM - 70]]) {
+    const tex = canvasTex(512, 96, (x, W, H) => { x.clearRect(0, 0, W, H); x.fillStyle = '#fff'; x.font = '800 64px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = '10px'; x.fillText(t, W / 2, H / 2 + 2); });
+    tex.anisotropy = 8;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(46, 8.6), new THREE.MeshBasicMaterial({map: tex, transparent: true, color: 0x8c8c8c, depthWrite: false}));
+    p.rotation.x = -Math.PI / 2; p.position.set(LANE, BT + .15, z); S.add(p);
+  }
+}
+const ZARM = ZM + 8 * MM, ZA = ZARM + 22, ZB = ZARM - 22, BEAMY = BT + 12 * MM;
+const BEAMS = {};
+for (const [k, z] of [['A', ZA], ['B', ZB]]) {
+  for (const [x, emi] of [[ROAD0 - 2, true], [ROAD1 + 2, false]]) {
+    const p = bx(3, 26 * MM, 3, M(0x2b2b2b), x, BT + 13 * MM, z, S);
+    pick(p, () => emi ? `<b>Barrera ${k}</b> · LED infrarrojo (emisor), cableado a P5 (con 220 Ω).` : `<b>Barrera ${k}</b> · fototransistor (receptor), cableado a P5 (pull-up de 10 kΩ al comparador LM393).`);
+    const lm = new THREE.MeshStandardMaterial({color: emi ? 0x6a5acd : 0x111111, emissive: emi ? 0x8a2be2 : 0x000000, emissiveIntensity: emi ? .6 : 0});
+    const s = new THREE.Mesh(new THREE.SphereGeometry(.9, 12, 8), lm); s.position.set(x + (emi ? 1.6 : -1.6), BEAMY, z); S.add(s);
+  }
+  const mat = new THREE.MeshBasicMaterial({color: 0xff2a2a, transparent: true, opacity: .6});
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, ROAD1 - ROAD0 + 4, 6), mat); b.rotation.z = Math.PI / 2; b.position.set((ROAD0 + ROAD1) / 2, BEAMY, z); S.add(b);
+  pick(b, () => `<b>Barrera ${k}</b> (${k === 'A' ? 'exterior' : 'interior'}) · la luz infrarroja no se ve; aquí se pinta en rojo. ${k} = 1 cuando el carro la tapa.`);
+  const lt = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshBasicMaterial({map: TXT(k, 'rgba(0,0,0,0)', '#ffffff'), transparent: true, color: 0x9a9a9a})); lt.rotation.x = -Math.PI / 2; lt.position.set(ROAD1 + 9, BT + .15, z); S.add(lt);
+  BEAMS[k] = {mat, z};
+}
+// mecanismo
+const MCOL = {placa: 0xbfc2c8, engrane: 0xf09a2a, pinon: 0xd9453a, biela: 0x3a8ad6, balancin: 0x45b06a, tapa: 0x4a4c50, pluma: 0xe9d4a2, motor: 0xf2d33a, acero: 0xb9bdc3, mdf: 0xb88b5a, cincho: 0xf3f1ea, switch: 0x2a2a2a};
+const MNOM = {placa: 'Placa de bancada (impresa)', engrane: 'Engrane de 72 dientes, módulo 1.5', pinon: 'Piñón de 18 dientes en el eje del motor', biela: 'Biela de 100 mm', balancin: 'Balancín de 50 mm con la cuna de la pluma', tapa: 'Tapa de articulación', pluma: 'Pluma de balsa, 300 mm', motor: 'Motorreductor TT 1:48', acero: 'Tornillería', mdf: 'MDF', cincho: 'Cincho del motor', switch: 'Microswitch'};
+const mech = new THREE.Group(); mech.scale.setScalar(MM); mech.position.set(O4X, BT + 44 * MM, ZM); S.add(mech);
+const MG = {}; for (const k of ['eng', 'pin', 'bal', 'bie', 'A', 'B']) { MG[k] = new THREE.Group(); mech.add(MG[k]); }
+const dec = (b64, T) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new T(u.buffer); };
+for (const o of MECA.objetos) {
+  if (o.c === 'motor' || o.n.startsWith('switch_') || o.n.startsWith('taco_')) continue;
+  const q = dec(o.v, Int16Array), pos = new Float32Array(q.length); for (let i = 0; i < q.length; i++) pos[i] = q[i] / 50;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(dec(o.t, Uint32Array), 1)); geo.computeVertexNormals();
+  const met = o.c === 'acero';
+  const mat = new THREE.MeshStandardMaterial({color: MCOL[o.c] ?? 0x999999, metalness: met ? .75 : .05, roughness: met ? .35 : .6});
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
+  (MG[o.g] || mech).add(m);
+  pick(m, () => `<b>${MNOM[o.c] || o.n}</b> · mecanismo real de modelos3d (piñón 18 → engrane 72 → manivela, biela y balancín).`);
+}
+const POSES = MECA.poses;
+function pose(s) {
+  const f = Math.max(0, Math.min(1, s)) * (POSES.length - 1), i = Math.min(POSES.length - 2, Math.floor(f)), t = f - i, a = POSES[i], b = POSES[i + 1];
+  for (const k of Object.keys(MG)) { const v = a[k].map((x, j) => x + (b[k][j] - x) * t); MG[k].position.set(v[0], v[1], v[2]); MG[k].rotation.set(0, 0, v[3] * Math.PI / 180); }
+  return a.pluma + (b.pluma - a.pluma) * t;
+}
+S.updateMatrixWorld(true);
+/* ---- motorreductor TT 1:48 (medidas nominales del LEEME de modelos3d) ---- */
+const YELP = new THREE.MeshPhysicalMaterial({color: 0xf2c62e, roughness: .38, clearcoat: .45, clearcoatRoughness: .3});
+const CAN = M(0xd3d6da, {metalness: .92, roughness: .26}), BLK = M(0x161616, {roughness: .5}), BRS = M(0xd4ad4a, {metalness: .9, roughness: .25});
+function motorSec(r, flat, len) {
+  const sh = new THREE.Shape(), N = 64;
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, u = Math.max(-flat, Math.min(flat, r * Math.cos(a))), v = r * Math.sin(a); i ? sh.lineTo(u, v) : sh.moveTo(u, v); }
+  const g = new THREE.ExtrudeGeometry(sh, {depth: len, bevelEnabled: false, curveSegments: 1}); g.translate(0, 0, -len / 2); g.rotateY(Math.PI / 2); return g;
+}
+function lead(par, pts, col, r = .75) {
+  const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, r, 8), M(col, {roughness: .45})); t.castShadow = true; par.add(t);
+  const e = pts[pts.length - 1], d = e.clone().sub(pts[pts.length - 2]).normalize();
+  const hs = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.9, r * 1.9, 7, 12), M(0x141414, {roughness: .6})); hs.position.copy(e).addScaledVector(d, -3); hs.quaternion.setFromUnitVectors(V3(0, 1, 0), d); par.add(hs);
+  return e;
+}
+const motG = new THREE.Group(); mech.add(motG);
+const PX = POSES[0].pin[0], PY = POSES[0].pin[1], MZ = -14.35;
+let motShaft, MOTW;
+{
+  const infoM = () => '<b>Motorreductor TT 1:48</b> · caja reductora amarilla y motor de CD de 3–6 V. Su eje doble D mueve el piñón de 18 dientes; lo alimenta el módulo L298N (MOTORA).';
+  const gb = bx(25.5, 22.5, 18.7, YELP, PX + 12.75, PY, MZ, motG); pick(gb, infoM);
+  const rnd = cy(11.25, 18.7, YELP, PX, PY, MZ, motG, 40); rnd.rotation.x = Math.PI / 2; pick(rnd, infoM);
+  bx(25.6, 22.6, .45, M(0xc9a020, {roughness: .5}), PX + 12.75, PY, MZ, motG);
+  const sr = cy(11.3, .45, M(0xc9a020, {roughness: .5}), PX, PY, MZ, motG, 40); sr.rotation.x = Math.PI / 2;
+  for (const sy of [-8.75, 8.75]) { const h = cy(1.6, 18.9, M(0x2a2200), PX + 20, PY + sy, MZ, motG, 14); h.rotation.x = Math.PI / 2; }
+  for (const dz of [-6, 6]) { const h = cy(1.1, 22.7, M(0x6b5a10), PX + 6, PY, MZ + dz, motG, 10); }
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(20, 9), new THREE.MeshBasicMaterial({map: TXT('TT  1:48', '#f2c62e', '#3a2a00', 256, 96, 46), color: 0xbbbbbb}));
+  lbl.position.set(PX + 12, PY, MZ - 9.4); lbl.rotation.y = Math.PI; motG.add(lbl);
+  const can = new THREE.Mesh(motorSec(10, 7.6, 26), CAN);
+  can.position.set(PX + 38.5, PY, MZ); can.castShadow = true; motG.add(can);
+  pick(can, () => '<b>Motor de CD</b> (tipo 130) del motorreductor. Gira unas 48 veces por cada vuelta del eje de salida.');
+  const ring = new THREE.Mesh(motorSec(10.25, 7.85, 1.2), M(0x8d9298, {metalness: .9, roughness: .4})); ring.position.set(PX + 26.2, PY, MZ); motG.add(ring);
+  const clip = new THREE.Mesh(motorSec(10.7, 8.2, 6), new THREE.MeshPhysicalMaterial({color: 0xeaf6ff, transparent: true, opacity: .38, roughness: .1, side: THREE.DoubleSide}));
+  clip.position.set(PX + 33, PY, MZ); motG.add(clip);
+  const cap = new THREE.Mesh(motorSec(9.5, 7.3, 3.5), BLK); cap.position.set(PX + 53.25, PY, MZ); cap.castShadow = true; motG.add(cap);
+  const boss = cy(2.6, 1.6, BLK, PX + 55.6, PY, MZ, motG); boss.rotation.z = Math.PI / 2;
+  MOTW = [];
+  for (const sy of [-5, 5]) {
+    bx(3.6, 2.6, .4, BRS, PX + 56.6, PY + sy, MZ + 4.2, motG);
+    const sol = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8), TIN); sol.position.set(PX + 57.6, PY + sy, MZ + 4.6); motG.add(sol);
+  }
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 9, 24).rotateX(Math.PI / 2).scale(.69, 1, 1), M(0xf4f2ea, {roughness: .4}));
+  sh.position.set(PX, PY, -23.7 - 4.5); motG.add(sh); motShaft = sh;
+  S.updateMatrixWorld(true);
+  MOTW = [[-5, 0x151515], [5, 0xd32f2f]].map(([sy, col]) => motG.localToWorld(lead(motG, [V3(PX + 57.6, PY + sy, MZ + 4.6), V3(PX + 62, PY + sy, MZ + 7), V3(PX + 70, PY + sy * 1.5, MZ + 3), V3(PX + 80, PY + sy * 2, MZ - 8)], col).clone()));
+}
+/* ---- microswitches de palanca con rodillo (tipo KW11-3Z, 20 × 6.4 × 10 mm) ---- */
+const O2X = POSES[0].eng[0], O2Y = POSES[0].eng[1], R0 = 59.5;
+const SW = {};
+for (const [k, th] of [['DN', POSES[0].eng[3]], ['UP', POSES[POSES.length - 1].eng[3]]]) {
+  const g = new THREE.Group(); g.position.set(O2X, O2Y, 0); g.rotation.z = (th + 90) * Math.PI / 180; mech.add(g);
+  const info = () => `<b>Microswitch ${k}</b> · acostado sobre un taco, con la palanca de rodillo hacia el engrane. Lo empuja la cabeza del tornillo M3 del engrane en el punto muerto de pluma ${k === 'UP' ? 'abierta: su contacto NO cierra a GND y nUP = 0' : 'cerrada: su contacto NC se abre y DN = 1'}. Usa COM y ${k === 'UP' ? 'NO' : 'NC'}. Posición aproximada.`;
+  bx(12, 23, 11.8, M(0x2a2a2a, {roughness: .9}), R0 + 5, 0, .9, g);
+  const body = bx(10, 20, 6.4, M(0x1c1c1e, {roughness: .45}), R0 + 5, 0, 10, g); pick(body, info);
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(17, 7.5), new THREE.MeshBasicMaterial({map: TXT('KW11-3Z  5A', '#1c1c1e', '#e0e0e0', 256, 104, 34), color: 0xaaaaaa}));
+  t.position.set(R0 + 5, 0, 13.22); t.rotation.z = Math.PI / 2; g.add(t);
+  for (const hy of [-4.75, 4.75]) { const h = cy(1.25, 6.6, M(0x050505), R0 + 5, hy, 10, g, 14); h.rotation.x = Math.PI / 2; }
+  const plg = bx(1.4, 2.6, 1.8, M(0xc62828), R0 - .6, 3.2, 10, g);
+  const piv = new THREE.Group(); piv.position.set(R0 - .3, 9, 10); g.add(piv);
+  const tx = 51.5 - (R0 - .3), ty = -9, L = Math.hypot(tx, ty), an = Math.atan2(ty, tx), STL = M(0xd6dade, {metalness: .9, roughness: .22});
+  const lev = bx(L, .4, 4, STL, tx / 2, ty / 2, 0, piv); lev.rotation.z = an;
+  bx(2.2, 2.2, 6.6, STL, 0, 0, 0, piv);
+  for (const dz of [-2.1, 2.1]) { const f = bx(4.2, 3, .35, STL, tx, ty, dz, piv); f.rotation.z = an; }
+  const rol = cy(2, 3.6, M(0xf1efe8, {roughness: .5}), tx, ty, 0, piv, 22); rol.rotation.x = Math.PI / 2;
+  const T = {};
+  for (const [nm, y] of [['COM', -7], ['NC', 0], ['NO', 7]]) bx(4, 3, .5, TIN, R0 + 12, y, 10, g);
+  for (const [nm, y, col] of [['COM', -7, 0x151515], [k === 'UP' ? 'NO' : 'NC', k === 'UP' ? 7 : 0, 0xd32f2f]])
+    T[nm] = lead(g, [V3(R0 + 13.6, y, 10), V3(R0 + 19, y * 1.15, 11), V3(R0 + 27, y * 1.4, 9), V3(R0 + 36, y * 1.7, 4)], col, .6);
+  S.updateMatrixWorld(true);
+  for (const nm of Object.keys(T)) T[nm] = g.localToWorld(T[nm].clone());
+  SW[k] = {piv, plg, T};
+}
+// carro (escala de juguete: 75 × 32 × 26 mm)
+const car = new THREE.Group(); S.add(car); car.visible = false;
+const CL = 75 * MM, CW = 32 * MM, HALF = CL / 2;
+{ const bodyM = M(0x1565c0, {roughness: .3, metalness: .35});
+  bx(CW, 4.2, CL, bodyM, 0, 3.4, 0, car); bx(CW * .9, 3.6, CL * .46, bodyM, 0, 7.2, -CL * .06, car);
+  bx(CW * .92, 3, CL * .4, M(0x9fd3ff, {roughness: .1, metalness: .4}), 0, 7.3, -CL * .06, car);
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = cy(2.4, 1.6, M(0x151515), x * (CW / 2 - .5), 2.4, z * CL * .32, car); w.rotation.z = Math.PI / 2; }
+  for (const x of [-1, 1]) bx(1.4, .9, .2, new THREE.MeshBasicMaterial({color: 0xfff6c0}), x * CW * .3, 3.8, -CL / 2 - .05, car);
+}
+
+/* ======================= CABLES ======================= */
+const NETCOL = {'+5V': 0xd32f2f, 'GND': 0x1d1d1d, 'ALTO': 0xef7d00, 'VCA_1': 0x7a3fb5, 'VCA_2': 0x7a3fb5, 'VM': 0xd32f2f, 'GND_POT': 0x1d1d1d, 'MOT_1': 0xd32f2f, 'MOT_2': 0x1d1d1d};
+const PAL = [0xf2c200, 0x7b3fb5, 0x1e63c8, 0xf0f0f0, 0x2e9e4f, 0x8d5a3b, 0xe85d9e, 0x26a6b8, 0x9c9c9c, 0xff8a3d];
+function hashc(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; }
+const CABLES = [], plugs = [];
+function addCable(net, pa, pb, labelFn, src, o = {}) {
+  const d = pa.distanceTo(pb), hgt = Math.max(pa.y, pb.y) + 1.4 + Math.min(14, d * .2);
+  const c = new THREE.CubicBezierCurve3(pa.clone(), V3(pa.x, hgt, pa.z), V3(pb.x, hgt, pb.z), pb.clone());
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(c, Math.max(16, Math.round(d * 1.2)), o.r || .13, 6), M(o.col ?? NETCOL[net] ?? hashc(net), {roughness: .45}));
+  mesh.castShadow = true; S.add(pick(mesh, labelFn));
+  for (const [p, ok] of [[pa, o.plugA !== false], [pb, o.plugB !== false]]) if (ok) plugs.push(p);
+  CABLES.push({net, pts: c.getSpacedPoints(80), len: c.getLength(), mesh, src, kind: o.kind, pcb: o.pcb});
+}
+const nodeKey = (bk, h) => bk + '|' + (h[0] === 'R' ? 'R' + h[1] : h[0] + h[2]);
+const HY = .9, wph = (bk, h) => wp(bk, h, HY);
+const EDGES = [];
+for (const [bk, B] of Object.entries(D.boards)) for (const c of B.cables)
+  EDGES.push({net: c.net, a: nodeKey(bk, c.a), b: nodeKey(bk, c.b), pa: wph(bk, c.a), pb: wph(bk, c.b), lab: () => `Cable <b>${c.net}</b> · ${BN(bk)}: ${hn(bk, c.a)} → ${hn(bk, c.b)} · vale <b>${nets[c.net] ?? '—'}</b>`});
+for (const l of D.links) EDGES.push({net: l.net, a: nodeKey(l.b1, l.a), b: nodeKey(l.b2, l.b), pa: wph(l.b1, l.a), pb: wph(l.b2, l.b), lab: () => `Cable entre protoboards <b>${l.net}</b> · ${BN(l.b1)} ${hn(l.b1, l.a)} → ${BN(l.b2)} ${hn(l.b2, l.b)} · vale <b>${nets[l.net] ?? '—'}</b>`});
+const SRC = {}; const addSrc = (net, k) => (SRC[net] ||= new Set()).add(k);
+for (const [bk, B] of Object.entries(D.boards)) for (const p of B.parts) {
+  const outs = OUTS[p.value] || [];
+  for (const [pin, h] of Object.entries(p.legs)) {
+    const net = p.nets[pin];
+    if (outs.includes(+pin)) addSrc(net, nodeKey(bk, h));
+    if (p.kind === 'res') { const other = Object.keys(p.nets).find(q => q !== pin); if (p.nets[other] === '+5V' && net !== '+5V' && !DRIVEN.has(net)) addSrc(net, nodeKey(bk, h)); }
+  }
+}
+for (const o of D.off) {
+  const k = 'EXT|' + o.to + o.net + o.a.join(); let tgt, nm, kind, pcb, plugA = false;
+  if (o.to === 'F') { tgt = padW('T1', 'J3', padNet('T1', 'J3', o.net), 'tb'); nm = 'T1, bornera J3'; pcb = 'T1'; addSrc(o.net, k); }
+  else if (o.to === 'L298') { const pn = o.net === 'nBAJA' ? 'IN1' : 'IN2'; tgt = L298.pin[pn]; nm = 'L298N, pin ' + pn; plugA = true; kind = 'in'; }
+  else { tgt = o.net === 'DN' ? SW.DN.T.NC : o.net === 'nUP' ? SW.UP.T.NO : SW.UP.T.COM; nm = 'microswitch ' + (o.net === 'DN' ? 'DN, contacto NC' : o.net === 'nUP' ? 'UP, contacto NO' : 'UP, contacto COM (puenteado al COM del DN)'); kind = o.net === 'nUP' ? 'sw_up' : o.net === 'DN' ? 'sw_dn' : 'sw_gnd'; }
+  EDGES.push({net: o.net, a: k, b: nodeKey(o.board, o.a), pa: tgt, pb: wph(o.board, o.a), kind, pcb, plugA, lab: () => `Cable <b>${o.net}</b> · ${BN(o.board)} ${hn(o.board, o.a)} → ${nm} · vale <b>${nets[o.net] ?? '—'}</b>`});
+}
+if (SRC.GND) SRC.GND = new Set([...SRC.GND].filter(k => k.startsWith('EXT')));
+function dists(net) {
+  const dist = {}, q = [...(SRC[net] || [])]; q.forEach(k => dist[k] = 0);
+  while (q.length) { const n = q.shift(); for (const e of EDGES) if (e.net === net) for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (x === n && dist[y] === undefined) { dist[y] = dist[n] + 1; q.push(y); } }
+  return dist;
+}
+const DC = {};
+for (const e of EDGES) {
+  const dd = DC[e.net] ||= dists(e.net), da = dd[e.a] ?? 1e9, db = dd[e.b] ?? 1e9;
+  const sw = e.kind && e.kind.startsWith('sw');
+  addCable(e.net, sw ? e.pb : e.pa, sw ? e.pa : e.pb, e.lab, sw ? true : da <= db, {kind: e.kind, pcb: e.pcb, plugA: sw ? true : e.plugA ?? true, plugB: sw ? false : true});
+}
+// cables propios de T1, T2, transformador y maqueta
+const lab = t => () => t;
+for (const [i, n] of [[0, 'VCA_1'], [1, 'VCA_2']]) addCable(n, TRAFO_SEC[i], padW('T1', 'J1', String(i + 1), 'tb'), lab(`<b>${n}</b> · secundario de 12 VCA del transformador a la bornera J1 de la T1 (corriente alterna).`), true, {kind: 'ac', pcb: 'T1', plugA: false, plugB: false, r: .2});
+for (const [a, b, n, kind] of [['1', 'VMS', 'VM', 'vm'], ['2', '5V', '+5V', 'p5'], ['3', 'GND', 'GND', 'gpot']])
+  addCable(n, padW('T1', 'J2', a, 'tb'), L298.tb[b], lab(`<b>${n}</b> · de la T1 (J2-${a}) al tornillo ${b} del L298N`), true, {kind, pcb: 'T1', plugA: false, plugB: false, r: .2});
+addCable('+5V', ENAJ[0], ENAJ[1], lab('<b>ENA</b> · puente a +5V en el L298N: el canal A siempre habilitado'), true, {kind: 'p5', plugA: true, plugB: true, r: .1, col: 0xd32f2f});
+addCable('GND', SW.UP.T.COM, SW.DN.T.COM, lab('<b>GND</b> · puente entre los COM de los dos microswitches'), true, {kind: 'sw_dnc', plugA: false, plugB: false, r: .1, col: 0x1d1d1d});
+addCable('MOT_1', L298.tb.OUT1, MOTW[0], lab('<b>OUT1</b> · de MOTORA del L298N al motor'), true, {kind: 'mot1', plugA: false, plugB: false, r: .2});
+addCable('MOT_2', L298.tb.OUT2, MOTW[1], lab('<b>OUT2</b> · de MOTORA del L298N al motor'), true, {kind: 'mot2', plugA: false, plugB: false, r: .2});
+for (const k of ['A', 'B']) {
+  const z = BEAMS[k].z, em = V3(ROAD0 - 2, BT + 26 * MM, z), rc = V3(ROAD1 + 2, BT + 26 * MM, z);
+  const ir = SENS['IR' + k], ft = SENS['FT' + k];
+  if (ir) {
+    addCable('IR_' + k, wph(ir.bk, ir.legs.A), em, lab(`<b>Ánodo del LED IR ${k}</b> · de P5 ${hn(ir.bk, ir.legs.A)} a la barrera ${k}`), true, {kind: 'ir', plugA: true, plugB: false, col: 0xd32f2f});
+    addCable('GND', wph(ir.bk, ir.legs.K), em.clone().add(V3(0, 0, .8)), lab(`<b>Cátodo del LED IR ${k}</b> · de P5 ${hn(ir.bk, ir.legs.K)} a la barrera ${k}`), false, {kind: 'irg', plugA: true, plugB: false});
+  }
+  if (ft) {
+    addCable('FOTO_' + k, wph(ft.bk, ft.legs.C), rc, lab(`<b>Colector del fototransistor ${k}</b> · de P5 ${hn(ft.bk, ft.legs.C)} a la barrera ${k}: conduce cuando le llega la luz`), true, {kind: 'foto' + k, plugA: true, plugB: false, col: 0xf2c200});
+    addCable('GND', wph(ft.bk, ft.legs.E), rc.clone().add(V3(0, 0, .8)), lab(`<b>Emisor del fototransistor ${k}</b> · de P5 ${hn(ft.bk, ft.legs.E)} a la barrera ${k}`), false, {kind: 'irg', plugA: true, plugB: false});
+  }
+}
+const plugM = new THREE.InstancedMesh(new THREE.BoxGeometry(.42, 1.1, .42), M(0x151515, {roughness: .5}), plugs.length);
+plugs.forEach((p, i) => plugM.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, p.y - .35, p.z))); plugM.castShadow = true; S.add(plugM);
+
+/* ======================= SIMULACIÓN DEL MUNDO ======================= */
+const W = {s: 0, ang: 0, mov: 0, carOn: false, cz: 0, cd: -1, cancel: false, speed: 1, hz: 20, t: 0, clkAcc: 0, porT: .35, rstT: 0};
+function updWorld(dt) {
+  const ds = dt * W.speed;
+  const sube = nets.nSUBE === 0, baja = nets.nBAJA === 0;
+  W.mov = sube && !baja ? 1 : baja && !sube ? -1 : 0;
+  W.s = Math.max(0, Math.min(1, W.s + W.mov * ds / 1.6));
+  W.ang = pose(W.s);
+  ext.up = W.s >= .985; ext.dnClosed = W.s > .015;
+  if (W.carOn) {
+    let nx = W.cz + 16 * ds * (W.cancel ? -1 : 1) * W.cd;
+    if (!W.cancel && W.ang < 80) {
+      if (W.cd < 0 && W.cz - HALF >= ZARM + 2.19) nx = Math.max(nx, ZARM + 2.2 + HALF);
+      if (W.cd > 0 && W.cz + HALF <= ZARM - 2.19) nx = Math.min(nx, ZARM - 2.2 - HALF);
+    }
+    W.cz = nx; car.position.set(LANE, BT + .12, W.cz); car.rotation.y = W.cd < 0 ? 0 : Math.PI;
+    if (Math.abs(W.cz - ZM) > 95) { W.carOn = false; car.visible = false; W.cancel = false; bCan.disabled = true; bEnt.disabled = bSal.disabled = false; }
+  }
+  const cov = z => W.carOn && Math.abs(W.cz - z) < HALF;
+  ext.A = cov(ZA) ? 1 : 0; ext.B = cov(ZB) ? 1 : 0;
+  for (const k of ['UP', 'DN']) { const on = k === 'UP' ? ext.up : !ext.dnClosed; SW[k].piv.rotation.z += ((on ? .12 : 0) - SW[k].piv.rotation.z) * .4; SW[k].plg.position.x = on ? R0 - .2 : R0 - .6; }
+  motShaft.rotation.z = MG.pin.rotation.z;
+  for (const k of Object.keys(PCBG)) {
+    const p = PCBG[k]; p.flip += Math.sign(p.goal - p.flip) * Math.min(Math.abs(p.goal - p.flip), dt * 1.2);
+    const f = p.flip; p.outer.rotation.x = Math.PI * f;
+    p.outer.position.y = DESK + (16.6 + (26.5 - 16.6) * f) * MM + Math.sin(Math.PI * f) * 14;
+  }
+  for (const c of CABLES) if (c.pcb) { const hid = PCBG[c.pcb].flip > .01; c.mesh.visible = !hid; c.hid = hid; }
+}
+let lastQ = -1; const logEl = document.getElementById('log');
+function log(t) { const li = document.createElement('li'); li.textContent = t; logEl.prepend(li); while (logEl.children.length > 14) logEl.lastChild.remove(); }
+function updLogic(dt) {
+  if (W.porT > 0) { W.porT -= dt; ext.por = W.porT > 0; }
+  if (W.rstT > 0) { W.rstT -= dt; ext.sw1 = W.rstT > 0; }
+  nets.A = ext.A; nets.B = ext.B;
+  W.clkAcc += dt; const half = 1 / (2 * W.hz); let n = 0;
+  stepLogic();
+  while (W.clkAcc >= half && n < 60) { W.clkAcc -= half; ext.clk ^= 1; stepLogic(); n++; afterStep(); }
+  afterStep();
+}
+function afterStep() {
+  const q = qcode();
+  if (q !== lastQ) { const e = ESTADOS[q]; log(e ? `${e[0]} ${e[1]}` + (q === 6 ? (nets.DIR ? ' · suma 1' : ' · resta 1') : '') : `código ${q} (no usado)`); lastQ = q; }
+}
+
+/* ======================= VISUAL ======================= */
+const flowOn = () => document.getElementById('flu').checked;
+let NP = 0; for (const c of CABLES) { c.n = Math.max(2, Math.round(c.len / 3.2)); c.i0 = NP; NP += c.n; }
+const part = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({color: 0xffffff}), NP);
+part.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(part);
+const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+for (let i = 0; i < NP; i++) { part.setMatrixAt(i, ZERO); part.setColorAt(i, tmpC.set(0xffffff)); }
+const RED = 0xff4a3d, BLUE = 0x4aa8ff, YEL = 0xffe14a, GRN = 0x3ddc84, AC = 0xc77dff;
+function flowOf(c) {
+  const m = W.mov;
+  switch (c.kind) {
+    case 'ac': return [AC, 'ac'];
+    case 'vm': return m ? [RED, 1] : null;
+    case 'p5': return [RED, 1];
+    case 'gpot': return [BLUE, -1];
+    case 'mot1': return m ? [RED, m] : null;
+    case 'mot2': return m ? [RED, -m] : null;
+    case 'ir': return [RED, 1];
+    case 'irg': return [BLUE, -1];
+    case 'fotoA': return ext.A ? null : [YEL, 1];
+    case 'fotoB': return ext.B ? null : [YEL, 1];
+    case 'sw_up': return ext.up ? [GRN, 1] : null;
+    case 'sw_dn': return ext.dnClosed ? [GRN, 1] : null;
+    case 'sw_gnd': return ext.up || ext.dnClosed ? [BLUE, -1] : null;
+    case 'sw_dnc': return ext.dnClosed ? [BLUE, -1] : null;
+    case 'in': return nets[c.net] === 0 ? [GRN, -1] : [YEL, 1];
+  }
+  const n = c.net;
+  if (n === '+5V') return [RED, 1]; if (n === 'GND') return [BLUE, -1]; if (n === 'ALTO') return [0xff9c2a, 1];
+  if (n === 'nSUBE' || n === 'nBAJA') return nets[n] === 0 ? [GRN, -1] : null;
+  return nets[n] ? [YEL, 1] : null;
+}
+function trackOn(t) {
+  const n = t.net, m = W.mov;
+  if (t.pcb === 'T1') return n === 'VM' ? !!m : n !== '';
+  if (['+5V', 'GND', 'IR_A', 'IR_B', 'UMB_A', 'UMB_B', 'CMP_A', 'CMP_B', 'A', 'B'].includes(n)) return true;
+  if (n === 'FOTO_A') return !ext.A; if (n === 'FOTO_B') return !ext.B;
+  if (n === 'LED_SUBE' || n === 'nSUBE' || n === 'EXC_SUBE') return m > 0;
+  if (n === 'LED_BAJA' || n === 'nBAJA' || n === 'EXC_BAJA') return m < 0;
+  if (/^(BQ|CQ)\d|^MOT_|^VM$|^GND_POT$/.test(n)) return !!m;
+  return false;
+}
+function updVisual(t) {
+  for (const l of LEDS) { const on = (nets[l.nA] ?? 1) && !(nets[l.nK] ?? 1); l.mat.emissiveIntensity += ((on ? 3.2 : .02) - l.mat.emissiveIntensity) * .5; }
+  for (const s of SEGS) { const on = nets[s.net] === 0; s.mat.emissiveIntensity = on ? 3 : 0; s.mat.color.set(on ? 0xff5030 : 0x3a1010); }
+  for (const d of DIPT) d.m.position.z = d.zc + ((ext.dip >> d.bit & 1) ? -.45 : .45);
+  for (const k of ['A', 'B']) BEAMS[k].mat.opacity = ext[k] ? .08 : .6;
+  for (const fl of FLAMES) { const s = 1 + .18 * Math.sin(t * 17 + fl.k) + .1 * Math.sin(t * 29 + fl.k * 2); fl.m.scale.set(s, 1.7 * (2 - s), s); fl.mat.emissiveIntensity = 2.4 + s; }
+  const fo = flowOn();
+  for (const tr of TRACKS) tr.mat.emissiveIntensity = fo && trackOn(tr) ? .28 + .22 * Math.sin(t * 5 + tr.k) : 0;
+  for (const c of CABLES) {
+    const f = fo && !c.hid ? flowOf(c) : null;
+    for (let k = 0; k < c.n; k++) {
+      const i = c.i0 + k;
+      if (!f) { part.setMatrixAt(i, ZERO); continue; }
+      let u;
+      if (f[1] === 'ac') u = ((k / c.n) + .06 * Math.sin(t * 7) + 1) % 1;
+      else { u = ((t * 5 / c.len) + k / c.n) % 1; if (f[1] < 0 !== !c.src) u = 1 - u; }
+      const p = c.pts[Math.min(80, Math.round(u * 80))];
+      tmpM.makeTranslation(p.x, p.y, p.z); part.setMatrixAt(i, tmpM); part.setColorAt(i, tmpC.set(f[0]));
+    }
+  }
+  part.instanceMatrix.needsUpdate = true; if (part.instanceColor) part.instanceColor.needsUpdate = true;
+}
+
+/* ======================= PANEL ======================= */
+const $ = id => document.getElementById(id);
+const bEnt = $('bEnt'), bSal = $('bSal'), bCan = $('bCan');
+function startCar(dir) { W.carOn = true; W.cd = dir; W.cz = ZM - 90 * dir; W.cancel = false; car.visible = true; bEnt.disabled = bSal.disabled = true; bCan.disabled = false; log(dir < 0 ? 'Llega un carro por afuera' : 'Llega un carro por adentro'); }
+bEnt.onclick = () => startCar(-1); bSal.onclick = () => startCar(1);
+bCan.onclick = () => { W.cancel = true; log('El carro se retira'); };
+function doReset() { W.rstT = .3; log('Reset (botón de P1)'); }
+$('bRst').onclick = doReset;
+$('bFlip').onclick = () => { const g = PCBG.T1.goal ? 0 : 1; PCBG.T1.goal = g; $('bFlip').textContent = g ? 'Ver piezas' : 'Ver cobre'; };
+for (const b of [1, 2, 4, 8]) $('d' + b).onchange = () => { ext.dip = [1, 2, 4, 8].reduce((s, v) => s + ($('d' + v).checked ? v : 0), 0); };
+$('fq').oninput = e => { W.hz = +e.target.value; $('fqv').textContent = W.hz + ' Hz'; };
+$('sp').oninput = e => { W.speed = e.target.value / 100; $('spv').textContent = W.speed.toFixed(1) + '×'; };
+$('tog').onclick = () => $('pan').classList.toggle('min');
+const VIEWS = {'Todo': [[100, 0, 55], [95, 220, 310]], 'T1': [[-40, 4, 16], [-40, 42, 62]], 'P1': [[32, 0, 8], [32, 34, 40]], 'P2': [[32, 0, 33], [32, 34, 65]], 'P3': [[32, 0, 58], [32, 34, 90]],
+  'P4': [[32, 0, 83], [32, 34, 115]], 'P5': [[32, 0, 108], [32, 34, 140]], 'L298N': [[LX, 2, LZ], [LX, 30, LZ + 26]], 'Cementerio': [[32, 9, -32], [32, 42, 34]], 'Mecanismo': [[160, 34, ZM], [168, 52, ZM + 150]], 'Motor': [[163, 60, ZM - 6], [190, 82, ZM - 58]], 'Maqueta': [[210, 15, ZM], [140, 115, ZM + 175]]};
+let camGoal = null;
+for (const k of Object.keys(VIEWS)) { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { camGoal = VIEWS[k]; for (const x of $('vistas').children) x.classList.toggle('on', x === b); }; $('vistas').append(b); }
+const SIGS = [['A', 'A · afuera'], ['B', 'B · adentro'], ['nUP', '/UP · arriba'], ['DN', 'DN · abajo'], ['nSUBE', '/SUBE'], ['nBAJA', '/BAJA'], ['DIR', 'DIR · sale'], ['LLENO', 'LLENO'], ['nRST', '/RST'], ['CLK', 'CLK'], ['ALTO', 'ALTO']];
+$('sig').innerHTML = SIGS.map(([n, l]) => `<div><span>${l}</span><span class="v" id="s_${n}">—</span></div>`).join('') + '<div><span>Pluma</span><span class="v" id="s_pl">—</span></div><div><span>Motor</span><span class="v" id="s_mo">—</span></div>';
+let hudT = 0;
+function updHud() {
+  const q = qcode(), e = ESTADOS[q], ic = ICS.find(i => i.type === '74LS192');
+  $('eN').textContent = e ? `${e[0]} · ${e[1]}` : 'Código ' + q;
+  $('eD').textContent = `${e ? e[2] : 'estado no usado'} · Q2 Q1 Q0 = ${nets.Q2}${nets.Q1}${nets.Q0} · lugares libres: ${ic ? ic.st.n : '—'}`;
+  for (const [n] of SIGS) { const el = $('s_' + n), v = nets[n]; el.textContent = v ?? '—'; el.className = 'v ' + (v ? 'v1' : 'v0'); }
+  $('s_pl').textContent = Math.round(W.ang) + '°'; $('s_mo').textContent = W.mov > 0 ? 'sube' : W.mov < 0 ? 'baja' : 'quieto';
+  if (W.carOn && !W.cancel && W.ang < 80 && nets.LLENO && W.cd < 0 && q === 0) $('eD').textContent += ' · LLENO: no abre para entrar';
+}
+const ray = new THREE.Raycaster(), mp = new THREE.Vector2(); let downAt = null;
+cv.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const r = cv.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mp, cam); const hit = ray.intersectObjects(pickables, false).find(h => h.object.visible);
+  if (hit) { $('info').innerHTML = hit.object.userData.info(); if (hit.object.userData.reset) doReset(); }
+});
+
+/* ======================= BUCLE ======================= */
+function size() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+const v0 = innerWidth < 700 ? [[100, 0, 60], [95, 290, 380]] : VIEWS.Todo;
+ctr.target.set(...v0[0]); cam.position.set(...v0[1]);
+pose(0);
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(.05, clock.getDelta()); W.t += dt;
+  updWorld(dt); updLogic(dt); updVisual(W.t);
+  if (camGoal) { ctr.target.lerp(V3(...camGoal[0]), .08); cam.position.lerp(V3(...camGoal[1]), .08); if (cam.position.distanceTo(V3(...camGoal[1])) < .3) camGoal = null; }
+  ctr.update();
+  if ((hudT += dt) > .1) { hudT = 0; updHud(); }
+  comp.render(); requestAnimationFrame(loop);
+}
+loop();
+}
+</script>
+</body>
+</html>
